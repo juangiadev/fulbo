@@ -10,7 +10,12 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { DisplayPreference, PlayerRole } from '../../../../shared/src/enums';
+import {
+  DisplayPreference,
+  PlayerPosicion,
+  PlayerRole,
+  PlayerVelocidad,
+} from '../../../../shared/src/enums';
 import { PlayerTeam } from './player-team.entity';
 import { Tournament } from './tournament.entity';
 import { TournamentTeam } from './tournament-team.entity';
@@ -72,6 +77,12 @@ export class Player {
 
   @Column({ type: 'int', default: 0 })
   misses: number;
+
+  @Column({ type: 'enum', enum: PlayerVelocidad, nullable: true })
+  velocidad: PlayerVelocidad | null;
+
+  @Column({ type: 'enum', enum: PlayerPosicion, nullable: true })
+  posicion: PlayerPosicion | null;
 
   @Column({ type: 'varchar', nullable: true })
   claimCodeHash: string | null;

@@ -9,6 +9,18 @@ export enum PlayerRole {
   USER = 'USER',
 }
 
+export enum PlayerVelocidad {
+  BAJA = 'BAJA',
+  MEDIA = 'MEDIA',
+  ALTA = 'ALTA',
+}
+
+export enum PlayerPosicion {
+  ARQUERO = 'ARQUERO',
+  DEFENSIVO = 'DEFENSIVO',
+  OFENSIVO = 'OFENSIVO',
+}
+
 export enum TournamentVisibility {
   PUBLIC = 'PUBLIC',
   PRIVATE = 'PRIVATE',

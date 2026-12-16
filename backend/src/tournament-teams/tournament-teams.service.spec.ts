@@ -6,6 +6,8 @@ import {
 import {
   DisplayPreference,
   PlayerRole,
+  PlayerPosicion,
+  PlayerVelocidad,
   TournamentFormat,
   TournamentType,
 } from '../../../shared/src/enums';
@@ -87,7 +89,11 @@ describe('TournamentTeamsService roster operations', () => {
     const { player, claimCode } = await service.createRosterPlayer(
       'team-1',
       'auth0|owner',
-      { name: 'Roster Player' },
+      {
+        name: 'Roster Player',
+        velocidad: PlayerVelocidad.ALTA,
+        posicion: PlayerPosicion.OFENSIVO,
+      },
     );
 
     expect(claimCode).toMatch(/^[A-F0-9]{8}$/);
@@ -98,6 +104,8 @@ describe('TournamentTeamsService roster operations', () => {
         isTeamAdmin: false,
         role: PlayerRole.USER,
         ability: DEFAULT_PLAYER_ABILITY,
+        velocidad: PlayerVelocidad.ALTA,
+        posicion: PlayerPosicion.OFENSIVO,
         displayPreference: DisplayPreference.IMAGE,
       }),
     );

@@ -2,6 +2,8 @@ import {
   DisplayPreference,
   MatchStatus,
   PlayerRole,
+  PlayerVelocidad,
+  PlayerPosicion,
   TeamResult,
   TournamentFormat,
   TournamentType,
@@ -57,6 +59,8 @@ export interface PlayerContract {
   ability: number | null;
   injury: string | null;
   misses: number;
+  velocidad: PlayerVelocidad | null;
+  posicion: PlayerPosicion | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -224,6 +228,8 @@ export interface CreateRosterPlayerInput {
   ability?: number;
   injury?: string;
   misses?: number;
+  velocidad?: PlayerVelocidad;
+  posicion?: PlayerPosicion;
 }
 
 export interface UpdateRosterTeamAdminInput {

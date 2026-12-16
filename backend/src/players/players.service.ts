@@ -12,6 +12,7 @@ import {
   TournamentFormat,
   TournamentType,
 } from '../../../shared/src/enums';
+import { PRIVATE_PLAYER_FIELDS } from '../../../shared/src/player-private-fields';
 import { Repository } from 'typeorm';
 import {
   assertTournamentEditor,
@@ -83,11 +84,13 @@ export class PlayersService {
     }
 
     if (ligaTournament && actor.tournamentTeamId) {
-      return this.playersRepository.find({
-        where: { tournamentId, tournamentTeamId: actor.tournamentTeamId },
-        relations: { user: true },
-        order: { createdAt: 'ASC' },
-      });
+      return this.redactPrivatePlayerFields(
+        await this.playersRepository.find({
+          where: { tournamentId, tournamentTeamId: actor.tournamentTeamId },
+          relations: { user: true },
+          order: { createdAt: 'ASC' },
+        }),
+      );
     }
 
     const ownPlayer = await this.playersRepository.findOne({
@@ -95,7 +98,7 @@ export class PlayersService {
       relations: { user: true },
     });
 
-    return ownPlayer ? [ownPlayer] : [];
+    return ownPlayer ? this.redactPrivatePlayerFields([ownPlayer]) : [];
   }
 
   async findOne(
@@ -125,7 +128,9 @@ export class PlayersService {
         throw new ForbiddenException('You are not allowed to view this player');
       }
 
-      return target;
+      return this.canViewPrivatePlayerFields(actor, target)
+        ? target
+        : this.redactPrivatePlayerFields([target])[0];
     }
 
     if (
@@ -133,7 +138,9 @@ export class PlayersService {
       actor.role === PlayerRole.ADMIN ||
       actor.id === target.id
     ) {
-      return target;
+      return this.canViewPrivatePlayerFields(actor, target)
+        ? target
+        : this.redactPrivatePlayerFields([target])[0];
     }
 
     throw new ForbiddenException('You are not allowed to view this player');
@@ -176,6 +183,8 @@ export class PlayersService {
       ability: dto.ability ?? DEFAULT_PLAYER_ABILITY,
       injury: dto.injury ?? null,
       misses: dto.misses ?? 0,
+      velocidad: dto.velocidad ?? null,
+      posicion: dto.posicion ?? null,
     });
 
     return this.playersRepository.save(player);
@@ -214,6 +223,8 @@ export class PlayersService {
         ability: dto.ability ?? DEFAULT_PLAYER_ABILITY,
         injury: dto.injury ?? null,
         misses: dto.misses ?? 0,
+        velocidad: dto.velocidad ?? null,
+        posicion: dto.posicion ?? null,
         claimCodeHash: this.hashClaimCode(claimCode),
         claimCodeExpiresAt: this.claimExpirationDate(),
       }),
@@ -299,8 +310,11 @@ export class PlayersService {
       }
     }
 
-    const safeDto = { ...dto };
+    const safeDto = { ...dto } as Partial<Player>;
     delete safeDto.userId;
+    if (![PlayerRole.OWNER, PlayerRole.ADMIN].includes(actor.role)) {
+      this.omitPrivatePlayerFields(safeDto);
+    }
     Object.assign(target, safeDto);
     return this.playersRepository.save(target);
   }
@@ -611,6 +625,35 @@ export class PlayersService {
     delete safeDto.claimCodeHash;
     delete safeDto.claimCodeExpiresAt;
     return safeDto;
+  }
+
+  private redactPrivatePlayerFields(players: Player[]): Player[] {
+    return players.map((player) => {
+      const response = { ...player } as Record<string, unknown>;
+      for (const field of PRIVATE_PLAYER_FIELDS) {
+        delete response[field];
+      }
+      // SAFETY: redaction only removes private fields from a complete Player.
+      return response as unknown as Player;
+    });
+  }
+
+  private canViewPrivatePlayerFields(actor: Player, target: Player): boolean {
+    if (actor.role === PlayerRole.OWNER) {
+      return true;
+    }
+
+    return Boolean(
+      actor.role === PlayerRole.ADMIN &&
+      (!target.tournamentTeamId ||
+        actor.tournamentTeamId === target.tournamentTeamId),
+    );
+  }
+
+  private omitPrivatePlayerFields(dto: Partial<Player>): void {
+    for (const field of PRIVATE_PLAYER_FIELDS) {
+      delete dto[field];
+    }
   }
 
   private fillPlayerProfileFromUser(player: Player, user: User): void {

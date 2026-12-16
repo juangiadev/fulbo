@@ -3,6 +3,8 @@ import { validate } from 'class-validator';
 import {
   DisplayPreference,
   PlayerRole,
+  PlayerPosicion,
+  PlayerVelocidad,
   MatchStatus,
   TeamResult,
   TournamentFormat,
@@ -70,6 +72,8 @@ const createPlayer = (overrides: Partial<Player>): Player =>
     ability: overrides.ability ?? null,
     injury: overrides.injury ?? null,
     misses: overrides.misses ?? 0,
+    velocidad: overrides.velocidad ?? null,
+    posicion: overrides.posicion ?? null,
     claimCodeHash: overrides.claimCodeHash ?? null,
     claimCodeExpiresAt: overrides.claimCodeExpiresAt ?? null,
     createdAt: overrides.createdAt ?? new Date('2026-01-01T00:00:00.000Z'),
@@ -305,6 +309,8 @@ describe('TournamentsService', () => {
               role: PlayerRole.ADMIN,
               ability: 7,
               misses: 2,
+              velocidad: PlayerVelocidad.MEDIA,
+              posicion: PlayerPosicion.DEFENSIVO,
             }),
             createPlayer({
               id: 'source-guest',
@@ -349,6 +355,8 @@ describe('TournamentsService', () => {
       role: PlayerRole.ADMIN,
       ability: 7,
       misses: 2,
+      velocidad: PlayerVelocidad.MEDIA,
+      posicion: PlayerPosicion.DEFENSIVO,
     });
     expect(savedPlayers[2]).toMatchObject({
       tournamentId: 'target-1',
