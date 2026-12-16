@@ -39,7 +39,23 @@ const POSITION_LEVELS = [
   { value: 'undefined', label: 'Sin definir' },
 ] as const;
 
-function getTierRowBackground(order: number) {
+function getTierRowBackground(metric: RankingMetric, value: string | number, order: number) {
+  if (metric === 'velocity') {
+    const isUndefined = value === 'undefined';
+    const isMedium = value === 'MEDIA';
+    const hue = value === 'ALTA' ? 132 : isMedium ? 48 : 0;
+    const saturation = isUndefined ? 0 : 82;
+    const lightness = isMedium ? 42 : isUndefined ? 34 : 38;
+    return `linear-gradient(90deg, hsla(${hue}, ${saturation}%, ${lightness}%, 0.95) 0%, hsla(${hue}, ${saturation}%, ${Math.max(20, lightness - 12)}%, 0.88) 22%, rgba(16, 18, 24, 0.92) 100%)`;
+  }
+
+  if (metric === 'position') {
+    const hue = value === 'undefined' ? 0 : 188;
+    const saturation = value === 'undefined' ? 0 : 82;
+    const lightness = value === 'undefined' ? 34 : 42;
+    return `linear-gradient(90deg, hsla(${hue}, ${saturation}%, ${lightness}%, 0.95) 0%, hsla(${hue}, ${saturation}%, ${lightness - 12}%, 0.88) 22%, rgba(16, 18, 24, 0.92) 100%)`;
+  }
+
   const hue = Math.max(0, 132 - order * 18);
   return `linear-gradient(90deg, hsla(${hue}, 82%, 42%, 0.95) 0%, hsla(${hue}, 74%, 30%, 0.88) 22%, rgba(16, 18, 24, 0.92) 100%)`;
 }
@@ -145,12 +161,16 @@ export function TierlistPage() {
 
           <div className={styles.rows}>
             {tierRows.map((row) => (
-              <article className={styles.row} key={String(row.value)} style={{ background: getTierRowBackground(row.order) }}>
+              <article
+                className={styles.row}
+                key={String(row.value)}
+                style={{ background: getTierRowBackground(rankingMetric, row.value, row.order) }}
+              >
                 <div className={styles.levelCell}>
                   <strong className={styles.levelValue}>{row.label}</strong>
                 </div>
 
-              <div className={styles.playersCell}>
+                <div className={styles.playersCell}>
                 {row.players.length > 0 ? (
                   row.players.map((player) => (
                     <span className={styles.playerChip} key={player.id}>
@@ -160,7 +180,7 @@ export function TierlistPage() {
                 ) : (
                   <span className={styles.emptyState}>Sin jugadores en este nivel</span>
                 )}
-              </div>
+                </div>
               </article>
             ))}
           </div>
