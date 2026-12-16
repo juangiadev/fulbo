@@ -10,13 +10,37 @@ import styles from './TierlistPage.module.css';
 
 const TIER_LEVELS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0] as const;
 
+type RankingMetric = 'ability' | 'velocity' | 'position';
+
 interface TierRow {
-  level: number;
+  label: string;
+  value: string | number;
   players: PlayerContract[];
+  order: number;
 }
 
-function getTierRowBackground(level: number) {
-  const hue = level * 12;
+const RANKING_OPTIONS: Array<{ value: RankingMetric; label: string }> = [
+  { value: 'ability', label: 'Habilidad' },
+  { value: 'velocity', label: 'Velocidad' },
+  { value: 'position', label: 'Posición' },
+];
+
+const VELOCITY_LEVELS = [
+  { value: 'ALTA', label: 'Alta' },
+  { value: 'MEDIA', label: 'Media' },
+  { value: 'BAJA', label: 'Baja' },
+  { value: 'undefined', label: 'Sin definir' },
+] as const;
+
+const POSITION_LEVELS = [
+  { value: 'ARQUERO', label: 'Arquero' },
+  { value: 'DEFENSIVO', label: 'Defensivo' },
+  { value: 'OFENSIVO', label: 'Ofensivo' },
+  { value: 'undefined', label: 'Sin definir' },
+] as const;
+
+function getTierRowBackground(order: number) {
+  const hue = Math.max(0, 132 - order * 18);
   return `linear-gradient(90deg, hsla(${hue}, 82%, 42%, 0.95) 0%, hsla(${hue}, 74%, 30%, 0.88) 22%, rgba(16, 18, 24, 0.92) 100%)`;
 }
 
@@ -25,6 +49,7 @@ export function TierlistPage() {
   const { data } = useAppContext();
   const [players, setPlayers] = useState<PlayerContract[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [rankingMetric, setRankingMetric] = useState<RankingMetric>('ability');
 
   const tournament = data.tournaments.find((item) => item.id === tournamentId);
   const permissions = useTournamentPermissions(tournamentId);
@@ -42,32 +67,42 @@ export function TierlistPage() {
   }, [tournamentId]);
 
   const tierRows = useMemo<TierRow[]>(() => {
-    const groupedPlayers = new Map<number, PlayerContract[]>();
+    const levels =
+      rankingMetric === 'ability'
+        ? TIER_LEVELS.map((value) => ({ value, label: String(value) }))
+        : rankingMetric === 'velocity'
+          ? VELOCITY_LEVELS
+          : POSITION_LEVELS;
+    const groupedPlayers = new Map<string | number, PlayerContract[]>();
 
-    for (const level of TIER_LEVELS) {
-      groupedPlayers.set(level, []);
+    for (const { value } of levels) {
+      groupedPlayers.set(value, []);
     }
 
     for (const player of players) {
-      const playerLevel = player.ability ?? 0;
-      const safeLevel = Math.min(10, Math.max(0, playerLevel));
-      const row = groupedPlayers.get(safeLevel);
-      if (!row) {
-        continue;
+      const value =
+        rankingMetric === 'ability'
+          ? Math.min(10, Math.max(0, player.ability ?? 0))
+          : rankingMetric === 'velocity'
+            ? player.velocidad ?? 'undefined'
+            : player.posicion ?? 'undefined';
+      const row = groupedPlayers.get(value);
+      if (row) {
+        row.push(player);
       }
-
-      row.push(player);
     }
 
-    return TIER_LEVELS.map((level) => ({
-      level,
-      players: (groupedPlayers.get(level) ?? []).sort((left, right) => {
+    return levels.map(({ value, label }, order) => ({
+      label,
+      value,
+      order,
+      players: (groupedPlayers.get(value) ?? []).sort((left, right) => {
         const leftName = left.nickname?.trim() || left.name;
         const rightName = right.nickname?.trim() || right.name;
         return leftName.localeCompare(rightName, 'es');
       }),
     }));
-  }, [players]);
+  }, [players, rankingMetric]);
 
   if (!tournamentId || !tournament) {
     return <Navigate replace to="/tournaments" />;
@@ -92,13 +127,28 @@ export function TierlistPage() {
       {isLoading ? (
         <ContentSpinner />
       ) : (
-        <div className={styles.rows}>
-          {tierRows.map((row) => (
-            <article className={styles.row} key={row.level} style={{ background: getTierRowBackground(row.level) }}>
-              <div className={styles.levelCell}>
-                <span className={styles.levelLabel}>Habilidad</span>
-                <strong className={styles.levelValue}>{row.level}</strong>
-              </div>
+        <>
+          <div aria-label="Ordenar por" className={styles.rankingTabs} role="tablist">
+            {RANKING_OPTIONS.map((option) => (
+              <button
+                aria-selected={rankingMetric === option.value}
+                className={rankingMetric === option.value ? styles.rankingTabActive : styles.rankingTab}
+                key={option.value}
+                onClick={() => setRankingMetric(option.value)}
+                role="tab"
+                type="button"
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.rows}>
+            {tierRows.map((row) => (
+              <article className={styles.row} key={String(row.value)} style={{ background: getTierRowBackground(row.order) }}>
+                <div className={styles.levelCell}>
+                  <strong className={styles.levelValue}>{row.label}</strong>
+                </div>
 
               <div className={styles.playersCell}>
                 {row.players.length > 0 ? (
@@ -111,9 +161,10 @@ export function TierlistPage() {
                   <span className={styles.emptyState}>Sin jugadores en este nivel</span>
                 )}
               </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );
