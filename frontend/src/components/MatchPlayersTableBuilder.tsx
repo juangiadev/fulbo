@@ -129,6 +129,45 @@ export const MatchPlayersTableBuilder = forwardRef<
       : baseName;
   };
 
+  const renderPlayerDetails = (player: PlayerContract) => {
+    const velocity =
+      player.velocidad === "BAJA"
+        ? { label: "Baja", className: styles.velocityLow }
+        : player.velocidad === "MEDIA"
+          ? { label: "Media", className: styles.velocityMedium }
+          : player.velocidad === "ALTA"
+            ? { label: "Alta", className: styles.velocityHigh }
+            : null;
+    const position =
+      player.posicion === "ARQUERO"
+        ? { label: "Arquero", className: styles.positionGoalkeeper }
+        : player.posicion === "DEFENSIVO"
+          ? { label: "Defensivo", className: styles.positionDefender }
+          : player.posicion === "OFENSIVO"
+            ? { label: "Ofensivo", className: styles.positionAttacker }
+            : null;
+
+    return (
+      <span className={styles.playerDetails}>
+        <span className={styles.playerName}>{getPlayerLabel(player)}</span>
+        {showAbilityInformation && (velocity || position) ? (
+          <span className={styles.metadataChips}>
+            {velocity ? (
+              <span className={`${styles.metadataChip} ${velocity.className}`}>
+                Velocidad: {velocity.label}
+              </span>
+            ) : null}
+            {position ? (
+              <span className={`${styles.metadataChip} ${position.className}`}>
+                Posición: {position.label}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
+
   const maxSelectedPlayers = playersPerTeam * 2;
 
   const filteredPlayers = useMemo(() => {
@@ -675,7 +714,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                   }}
                   type="button"
                 >
-                  {getPlayerLabel(player)}
+                  {renderPlayerDetails(player)}
                 </button>
               ))}
               {filteredPlayers.length === 0 ? (
@@ -694,7 +733,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                   event.dataTransfer.setData("text/player-id", player.id);
                 }}
               >
-                <span>{getPlayerLabel(player)}</span>
+                {renderPlayerDetails(player)}
                 {canEdit ? (
                   <button
                     aria-label="Quitar jugador"
@@ -858,7 +897,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                             );
                           }}
                         >
-                          <span>{getPlayerLabel(teamAPlayer)}</span>
+                          {renderPlayerDetails(teamAPlayer)}
                           {canEdit ? (
                             <button
                               aria-label="Quitar jugador"
@@ -905,7 +944,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                             );
                           }}
                         >
-                          <span>{getPlayerLabel(teamBPlayer)}</span>
+                          {renderPlayerDetails(teamBPlayer)}
                           {canEdit ? (
                             <button
                               aria-label="Quitar jugador"
