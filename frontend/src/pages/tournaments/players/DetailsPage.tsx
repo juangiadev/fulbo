@@ -1,5 +1,6 @@
 import type { PlayerContract } from '@shared/contracts';
-import { DisplayPreference, PlayerRole } from '@shared/enums';
+import { DisplayPreference, PlayerPosicion, PlayerRole, PlayerVelocidad } from '@shared/enums';
+import { PRIVATE_PLAYER_FIELDS } from '@shared/player-private-fields';
 import { FAVORITE_TEAMS } from '@shared/favorite-teams';
 import {
   Activity,
@@ -198,6 +199,42 @@ export function DetailsPage() {
       : player.role === PlayerRole.ADMIN
         ? styles.adminRole
         : styles.playerRole;
+  const privatePlayerDetails = PRIVATE_PLAYER_FIELDS.map((field) => {
+    switch (field) {
+      case 'ability':
+        return { icon: <Activity aria-hidden="true" size={21} />, label: 'Habilidad', value: player.ability ?? 'Sin definir' };
+      case 'injury':
+        return { icon: <HeartPulse aria-hidden="true" size={21} />, label: 'Lesión', value: player.injury || 'Sin lesión' };
+      case 'misses':
+        return { icon: <Clock3 aria-hidden="true" size={21} />, label: 'Faltas', value: player.misses };
+      case 'velocidad':
+        return {
+          icon: <Activity aria-hidden="true" size={21} />,
+          label: 'Velocidad',
+          value:
+            player.velocidad === PlayerVelocidad.BAJA
+              ? 'Baja'
+              : player.velocidad === PlayerVelocidad.MEDIA
+                ? 'Media'
+                : player.velocidad === PlayerVelocidad.ALTA
+                  ? 'Alta'
+                  : 'Sin definir',
+        };
+      case 'posicion':
+        return {
+          icon: <UserRoundCheck aria-hidden="true" size={21} />,
+          label: 'Posición',
+          value:
+            player.posicion === PlayerPosicion.ARQUERO
+              ? 'Arquero'
+              : player.posicion === PlayerPosicion.DEFENSIVO
+                ? 'Defensivo'
+                : player.posicion === PlayerPosicion.OFENSIVO
+                  ? 'Ofensivo'
+                  : 'Sin definir',
+        };
+    }
+  });
 
   return (
     <section className={styles.page}>
@@ -279,21 +316,13 @@ export function DetailsPage() {
           </div>
 
           <div className={styles.privateGrid}>
-            <article>
-              <Activity aria-hidden="true" size={21} />
-              <span>Habilidad</span>
-              <strong>{player.ability ?? 'Sin definir'}</strong>
-            </article>
-            <article>
-              <HeartPulse aria-hidden="true" size={21} />
-              <span>Lesión</span>
-              <strong>{player.injury || 'Sin lesión'}</strong>
-            </article>
-            <article>
-              <Clock3 aria-hidden="true" size={21} />
-              <span>Faltas</span>
-              <strong>{player.misses}</strong>
-            </article>
+            {privatePlayerDetails.map((detail) => (
+              <article key={detail.label}>
+                {detail.icon}
+                <span>{detail.label}</span>
+                <strong>{detail.value}</strong>
+              </article>
+            ))}
           </div>
         </section>
       ) : null}

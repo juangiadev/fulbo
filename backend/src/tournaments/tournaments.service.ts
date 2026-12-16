@@ -18,6 +18,7 @@ import {
   TournamentFormat,
   TournamentType,
 } from '../../../shared/src/enums';
+import { PRIVATE_PLAYER_FIELDS } from '../../../shared/src/player-private-fields';
 import { Repository } from 'typeorm';
 import {
   DEFAULT_PLAYER_ABILITY,
@@ -136,7 +137,7 @@ export class TournamentsService {
   }
 
   async findOne(id: string, auth0Id: string): Promise<Tournament> {
-    await this.findActorForTournament(id, auth0Id);
+    const actor = await this.findActorForTournament(id, auth0Id);
 
     const tournament = await this.tournamentsRepository.findOne({
       where: { id },
@@ -146,6 +147,12 @@ export class TournamentsService {
     if (!tournament) {
       throw new NotFoundException('Tournament not found');
     }
+
+    tournament.players = tournament.players.map((player) =>
+      this.canViewPrivatePlayerFields(actor, player, tournament)
+        ? player
+        : this.redactPrivatePlayerFields(player),
+    );
 
     return tournament;
   }
@@ -216,6 +223,8 @@ export class TournamentsService {
             ability: player.ability,
             injury: player.injury,
             misses: player.misses,
+            velocidad: player.velocidad,
+            posicion: player.posicion,
             claimCodeHash: null,
             claimCodeExpiresAt: null,
           }),
@@ -233,6 +242,31 @@ export class TournamentsService {
         skippedLinkedUserCount,
       };
     });
+  }
+
+  private canViewPrivatePlayerFields(
+    actor: Player,
+    target: Player,
+    tournament: Tournament,
+  ): boolean {
+    if (actor.role === PlayerRole.OWNER) {
+      return true;
+    }
+
+    return Boolean(
+      actor.role === PlayerRole.ADMIN &&
+      (tournament.format !== TournamentFormat.LIGA ||
+        actor.tournamentTeamId === target.tournamentTeamId),
+    );
+  }
+
+  private redactPrivatePlayerFields(player: Player): Player {
+    const response = { ...player } as Record<string, unknown>;
+    for (const field of PRIVATE_PLAYER_FIELDS) {
+      delete response[field];
+    }
+    // SAFETY: redaction only removes private fields from a complete Player.
+    return response as unknown as Player;
   }
 
   async update(

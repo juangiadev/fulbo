@@ -1,5 +1,13 @@
 import type { PlayerContract } from '@shared/contracts';
-import { DisplayPreference, PlayerRole, TournamentFormat, TournamentType } from '@shared/enums';
+import {
+  DisplayPreference,
+  PlayerPosicion,
+  PlayerRole,
+  PlayerVelocidad,
+  TournamentFormat,
+  TournamentType,
+} from '@shared/enums';
+import { PRIVATE_PLAYER_FIELDS } from '@shared/player-private-fields';
 import { FAVORITE_TEAMS } from '@shared/favorite-teams';
 import {
   Activity,
@@ -66,6 +74,8 @@ export function EditPage() {
   const [ability, setAbility] = useState('');
   const [injury, setInjury] = useState('');
   const [misses, setMisses] = useState(0);
+  const [velocidad, setVelocidad] = useState<PlayerVelocidad | ''>('');
+  const [posicion, setPosicion] = useState<PlayerPosicion | ''>('');
 
   const tournament = data.tournaments.find((item) => item.id === tournamentId);
   const permissions = useTournamentPermissions(tournamentId);
@@ -166,6 +176,8 @@ export function EditPage() {
     setAbility(player.ability?.toString() ?? '');
     setInjury(player.injury ?? '');
     setMisses(player.misses);
+    setVelocidad(player.velocidad ?? '');
+    setPosicion(player.posicion ?? '');
   }, [player]);
 
   if (!tournamentId || !playerId || !tournament || tournament.membershipStatus === 'PENDING') {
@@ -273,9 +285,19 @@ export function EditPage() {
             };
 
             if (canEditPrivateFields) {
-              payload.ability = ability.trim() ? Number(ability) : null;
-              payload.injury = injury.trim() || null;
-              payload.misses = misses;
+              const privateFieldValues = {
+                ability: ability.trim() ? Number(ability) : null,
+                injury: injury.trim() || null,
+                misses,
+                velocidad: velocidad || null,
+                posicion: posicion || null,
+              };
+              Object.assign(
+                payload,
+                Object.fromEntries(
+                  PRIVATE_PLAYER_FIELDS.map((field) => [field, privateFieldValues[field]]),
+                ),
+              );
             }
 
             if (canChangeRole) {
@@ -474,6 +496,34 @@ export function EditPage() {
                       value={misses}
                     />
                   </span>
+                </label>
+
+                <label>
+                  Velocidad
+                  <select
+                    disabled={isSubmitting}
+                    onChange={(event) => setVelocidad(event.target.value as PlayerVelocidad | '')}
+                    value={velocidad}
+                  >
+                    <option value="">Sin definir</option>
+                    <option value={PlayerVelocidad.BAJA}>Baja</option>
+                    <option value={PlayerVelocidad.MEDIA}>Media</option>
+                    <option value={PlayerVelocidad.ALTA}>Alta</option>
+                  </select>
+                </label>
+
+                <label>
+                  Posición
+                  <select
+                    disabled={isSubmitting}
+                    onChange={(event) => setPosicion(event.target.value as PlayerPosicion | '')}
+                    value={posicion}
+                  >
+                    <option value="">Sin definir</option>
+                    <option value={PlayerPosicion.ARQUERO}>Arquero</option>
+                    <option value={PlayerPosicion.DEFENSIVO}>Defensivo</option>
+                    <option value={PlayerPosicion.OFENSIVO}>Ofensivo</option>
+                  </select>
                 </label>
               </div>
             </section>

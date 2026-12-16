@@ -8,6 +8,27 @@ import styles from './FormPage.module.css';
 
 const TOURNAMENT_NAME_MAX_LENGTH = 150;
 
+type SelectionOptionProps = {
+  description: string;
+  onSelect: () => void;
+  selected: boolean;
+  title: string;
+};
+
+function SelectionOption({ description, onSelect, selected, title }: SelectionOptionProps) {
+  return (
+    <button
+      aria-pressed={selected}
+      className={styles.optionButton}
+      onClick={onSelect}
+      type="button"
+    >
+      <strong>{title}</strong>
+      <span>{description}</span>
+    </button>
+  );
+}
+
 export function FormPage() {
   const navigate = useNavigate();
   const { tournamentId } = useParams();
@@ -133,24 +154,18 @@ export function FormPage() {
                   <legend>Tipo de torneo</legend>
                   <p>Elegí si compiten jugadores sueltos o equipos con nombre.</p>
                   <div className={styles.optionGrid}>
-                    <button
-                      aria-pressed={selectedType === TournamentType.USER}
-                      className={styles.optionButton}
-                      onClick={() => setSelectedType(TournamentType.USER)}
-                      type="button"
-                    >
-                      <strong>Jugadores</strong>
-                      <span>El formato clásico: armás partidos y rankings por jugador.</span>
-                    </button>
-                    <button
-                      aria-pressed={selectedType === TournamentType.TEAMS}
-                      className={styles.optionButton}
-                      onClick={() => setSelectedType(TournamentType.TEAMS)}
-                      type="button"
-                    >
-                      <strong>Equipos</strong>
-                      <span>Creá equipos por nombre ahora; los planteles se cargan después.</span>
-                    </button>
+                    <SelectionOption
+                      description="El formato clásico: armás partidos y rankings por jugador."
+                      onSelect={() => setSelectedType(TournamentType.USER)}
+                      selected={selectedType === TournamentType.USER}
+                      title="Jugadores"
+                    />
+                    <SelectionOption
+                      description="Creá equipos por nombre ahora; los planteles se cargan después."
+                      onSelect={() => setSelectedType(TournamentType.TEAMS)}
+                      selected={selectedType === TournamentType.TEAMS}
+                      title="Equipos"
+                    />
                   </div>
                 </fieldset>
 
@@ -159,24 +174,18 @@ export function FormPage() {
                     <legend>Formato</legend>
                     <p>Definí cómo se va a jugar este torneo de equipos.</p>
                     <div className={styles.optionGrid}>
-                      <button
-                        aria-pressed={selectedFormat === TournamentFormat.LIGA}
-                        className={styles.optionButton}
-                        onClick={() => setSelectedFormat(TournamentFormat.LIGA)}
-                        type="button"
-                      >
-                        <strong>Liga</strong>
-                        <span>Todos suman puntos en una tabla general.</span>
-                      </button>
-                      <button
-                        aria-pressed={selectedFormat === TournamentFormat.COPA}
-                        className={styles.optionButton}
-                        onClick={() => setSelectedFormat(TournamentFormat.COPA)}
-                        type="button"
-                      >
-                        <strong>Copa</strong>
-                        <span>Ideal para fases o cruces de eliminación.</span>
-                      </button>
+                      <SelectionOption
+                        description="Todos suman puntos en una tabla general."
+                        onSelect={() => setSelectedFormat(TournamentFormat.LIGA)}
+                        selected={selectedFormat === TournamentFormat.LIGA}
+                        title="Liga"
+                      />
+                      <SelectionOption
+                        description="Ideal para fases o cruces de eliminación."
+                        onSelect={() => setSelectedFormat(TournamentFormat.COPA)}
+                        selected={selectedFormat === TournamentFormat.COPA}
+                        title="Copa"
+                      />
                     </div>
                   </fieldset>
                 ) : null}

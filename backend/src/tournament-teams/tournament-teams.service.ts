@@ -12,6 +12,7 @@ import {
   TournamentFormat,
   TournamentType,
 } from '../../../shared/src/enums';
+import { PRIVATE_PLAYER_FIELDS } from '../../../shared/src/player-private-fields';
 import { Repository } from 'typeorm';
 import {
   assertTournamentEditor,
@@ -126,10 +127,14 @@ export class TournamentTeamsService {
       throw new ForbiddenException('You are not allowed to view this roster');
     }
 
-    return this.playersRepository.find({
+    const players = await this.playersRepository.find({
       where: { tournamentTeamId: teamId, tournamentId: team.tournamentId },
       order: { createdAt: 'ASC' },
     });
+
+    return this.canViewPrivatePlayerFields(actor, team.id)
+      ? players
+      : this.redactPrivatePlayerFields(players);
   }
 
   async createRosterPlayer(
@@ -160,6 +165,8 @@ export class TournamentTeamsService {
         ability: dto.ability ?? DEFAULT_PLAYER_ABILITY,
         injury: dto.injury ?? null,
         misses: dto.misses ?? 0,
+        velocidad: dto.velocidad ?? null,
+        posicion: dto.posicion ?? null,
         claimCodeHash: this.hashClaimCode(claimCode),
         claimCodeExpiresAt: this.claimExpirationDate(),
       }),
@@ -255,6 +262,24 @@ export class TournamentTeamsService {
 
   private canOpenLigaRosterTeam(actor: Player, teamId: string): boolean {
     return actor.role === PlayerRole.OWNER || actor.tournamentTeamId === teamId;
+  }
+
+  private canViewPrivatePlayerFields(actor: Player, teamId: string): boolean {
+    return (
+      actor.role === PlayerRole.OWNER ||
+      (actor.role === PlayerRole.ADMIN && actor.tournamentTeamId === teamId)
+    );
+  }
+
+  private redactPrivatePlayerFields(players: Player[]): Player[] {
+    return players.map((player) => {
+      const response = { ...player } as Record<string, unknown>;
+      for (const field of PRIVATE_PLAYER_FIELDS) {
+        delete response[field];
+      }
+      // SAFETY: redaction only removes private fields from a complete Player.
+      return response as unknown as Player;
+    });
   }
 
   private omitRosterProtectedFields(dto: UpdatePlayerDto): Partial<Player> {

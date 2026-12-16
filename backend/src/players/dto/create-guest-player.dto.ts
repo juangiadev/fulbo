@@ -1,4 +1,5 @@
 import {
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -7,6 +8,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { PlayerPosicion, PlayerVelocidad } from '../../../../shared/src/enums';
 
 export class CreateGuestPlayerDto {
   @IsString()
@@ -40,4 +42,12 @@ export class CreateGuestPlayerDto {
   @IsInt()
   @Min(0)
   misses?: number;
+
+  @IsOptional()
+  @IsEnum(PlayerVelocidad)
+  velocidad?: PlayerVelocidad;
+
+  @IsOptional()
+  @IsEnum(PlayerPosicion)
+  posicion?: PlayerPosicion;
 }

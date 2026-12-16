@@ -1,6 +1,8 @@
 import {
   DisplayPreference,
   PlayerRole,
+  PlayerPosicion,
+  PlayerVelocidad,
   TournamentFormat,
   TournamentType,
 } from '../../../shared/src/enums';
@@ -99,9 +101,15 @@ describe('PlayersService creation', () => {
     const player = await service.create('tournament-1', 'auth0|owner', {
       userId: 'user-1',
       ability: 8,
+      velocidad: PlayerVelocidad.MEDIA,
+      posicion: PlayerPosicion.DEFENSIVO,
     });
 
-    expect(player.ability).toBe(8);
+    expect(player).toMatchObject({
+      ability: 8,
+      velocidad: PlayerVelocidad.MEDIA,
+      posicion: PlayerPosicion.DEFENSIVO,
+    });
   });
 
   it('defaults an omitted ability for a guest player', async () => {
@@ -137,6 +145,40 @@ describe('PlayersService creation', () => {
     expect(playersRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({ ability: null }),
     );
+  });
+
+  it('keeps public self-edits while ignoring private player fields', async () => {
+    const player = {
+      id: 'player-1',
+      tournamentId: 'tournament-1',
+      role: PlayerRole.USER,
+      name: 'Before',
+      ability: 5,
+      injury: 'Rodilla',
+      misses: 1,
+      velocidad: 'BAJA',
+      posicion: 'DEFENSIVO',
+    } as unknown as Player;
+    tournamentsService.findActorForTournament.mockResolvedValue(player);
+    playersRepository.findOne.mockResolvedValue(player);
+
+    await expect(
+      service.update('tournament-1', player.id, 'auth0|player', {
+        name: 'After',
+        ability: 9,
+        injury: 'Hombro',
+        misses: 4,
+        velocidad: 'ALTA',
+        posicion: 'OFENSIVO',
+      } as UpdatePlayerDto),
+    ).resolves.toMatchObject({
+      name: 'After',
+      ability: 5,
+      injury: 'Rodilla',
+      misses: 1,
+      velocidad: 'BAJA',
+      posicion: 'DEFENSIVO',
+    });
   });
 
   it('rejects Liga roster player self-editing through the generic player edit route', async () => {
@@ -204,7 +246,7 @@ describe('PlayersService creation', () => {
     );
   });
 
-  it('allows same-team Liga roster players to view each other', async () => {
+  it('redacts private player fields for ordinary Liga teammates', async () => {
     const actor = {
       id: 'actor-player',
       tournamentId: 'tournament-1',
@@ -216,7 +258,12 @@ describe('PlayersService creation', () => {
       tournamentId: 'tournament-1',
       tournamentTeamId: 'team-1',
       role: PlayerRole.USER,
-    } as Player;
+      ability: 8,
+      injury: 'Rodilla',
+      misses: 2,
+      velocidad: 'ALTA',
+      posicion: 'OFENSIVO',
+    } as unknown as Player;
     tournamentsService.findActorForTournament.mockResolvedValue(actor);
     playersRepository.findOne.mockResolvedValue(teammate);
     tournamentsRepository.findOne.mockResolvedValue({
@@ -225,9 +272,17 @@ describe('PlayersService creation', () => {
       format: TournamentFormat.LIGA,
     } as Tournament);
 
-    await expect(
-      service.findOne('tournament-1', teammate.id, 'auth0|teammate'),
-    ).resolves.toBe(teammate);
+    const player = await service.findOne(
+      'tournament-1',
+      teammate.id,
+      'auth0|teammate',
+    );
+
+    expect(player).not.toHaveProperty('ability');
+    expect(player).not.toHaveProperty('injury');
+    expect(player).not.toHaveProperty('misses');
+    expect(player).not.toHaveProperty('velocidad');
+    expect(player).not.toHaveProperty('posicion');
   });
 
   it('rejects other-team Liga roster player detail access for ordinary teammates', async () => {

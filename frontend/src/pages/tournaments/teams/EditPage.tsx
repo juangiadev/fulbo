@@ -1,5 +1,12 @@
 import type { PlayerContract, TournamentTeamContract } from '@shared/contracts';
-import { DisplayPreference, TournamentFormat, TournamentType } from '@shared/enums';
+import {
+  DisplayPreference,
+  PlayerPosicion,
+  PlayerVelocidad,
+  TournamentFormat,
+  TournamentType,
+} from '@shared/enums';
+import { PRIVATE_PLAYER_FIELDS, type PrivatePlayerField } from '@shared/player-private-fields';
 import {
   Activity,
   ArrowLeft,
@@ -49,6 +56,17 @@ interface RosterPlayerFormState {
   ability: string;
   injury: string;
   misses: number;
+  velocidad: PlayerVelocidad | '';
+  posicion: PlayerPosicion | '';
+}
+
+function getPrivatePlayerFields<T extends Record<PrivatePlayerField, unknown>>(
+  values: T,
+): Pick<T, PrivatePlayerField> {
+  return Object.fromEntries(PRIVATE_PLAYER_FIELDS.map((field) => [field, values[field]])) as Pick<
+    T,
+    PrivatePlayerField
+  >;
 }
 
 function emptyRosterPlayerForm(): RosterPlayerFormState {
@@ -61,6 +79,8 @@ function emptyRosterPlayerForm(): RosterPlayerFormState {
     ability: '',
     injury: '',
     misses: 0,
+    velocidad: '',
+    posicion: '',
   };
 }
 
@@ -479,9 +499,13 @@ export function EditPage() {
                         nickname: newPlayer.nickname.trim() || undefined,
                         imageUrl: newPlayer.imageUrl.trim() || undefined,
                         favoriteTeamSlug: newPlayer.favoriteTeamSlug || undefined,
-                        ability: newPlayer.ability.trim() ? Number(newPlayer.ability) : undefined,
-                        injury: newPlayer.injury.trim() || undefined,
-                        misses: newPlayer.misses,
+                        ...getPrivatePlayerFields({
+                          ability: newPlayer.ability.trim() ? Number(newPlayer.ability) : undefined,
+                          injury: newPlayer.injury.trim() || undefined,
+                          misses: newPlayer.misses,
+                          velocidad: newPlayer.velocidad || undefined,
+                          posicion: newPlayer.posicion || undefined,
+                        }),
                       }),
                       {
                         loading: { title: 'Creando jugador...' },
@@ -674,6 +698,32 @@ function RosterPlayerFields({
                 value={form.misses}
               />
             </span>
+          </label>
+          <label>
+            Velocidad
+            <select
+              disabled={disabled}
+              onChange={(event) => onChange({ ...form, velocidad: event.target.value as PlayerVelocidad | '' })}
+              value={form.velocidad}
+            >
+              <option value="">Sin definir</option>
+              <option value={PlayerVelocidad.BAJA}>Baja</option>
+              <option value={PlayerVelocidad.MEDIA}>Media</option>
+              <option value={PlayerVelocidad.ALTA}>Alta</option>
+            </select>
+          </label>
+          <label>
+            Posición
+            <select
+              disabled={disabled}
+              onChange={(event) => onChange({ ...form, posicion: event.target.value as PlayerPosicion | '' })}
+              value={form.posicion}
+            >
+              <option value="">Sin definir</option>
+              <option value={PlayerPosicion.ARQUERO}>Arquero</option>
+              <option value={PlayerPosicion.DEFENSIVO}>Defensivo</option>
+              <option value={PlayerPosicion.OFENSIVO}>Ofensivo</option>
+            </select>
           </label>
         </div>
       ) : null}
