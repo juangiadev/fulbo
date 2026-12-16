@@ -122,6 +122,10 @@
   background: transparent;
 }
 
+.playerAvatar:has(.avatarTeam) {
+  height: 70px;
+}
+
 .avatarImage,
 .avatarFallback,
 .avatarTeam {
