@@ -231,9 +231,6 @@
   font-weight: 400;
 }
 
-.fieldsGrid select {
-  background-color: #0b2d1b;
-}
 
 .fieldsGrid input::placeholder {
   color: #718c79;
