@@ -19,7 +19,7 @@ import {
   TournamentType,
 } from '../../../shared/src/enums';
 import { PRIVATE_PLAYER_FIELDS } from '../../../shared/src/player-private-fields';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import {
   DEFAULT_PLAYER_ABILITY,
   Match,
@@ -59,28 +59,75 @@ export class TournamentsService {
   ) {}
 
   async create(auth0Id: string, dto: CreateTournamentDto): Promise<Tournament> {
-    const user = await this.usersRepository.findOne({ where: { auth0Id } });
-    if (!user) {
-      throw new NotFoundException(
-        'User not found. Call POST /users/me/sync first.',
-      );
-    }
-
-    const type = dto.type ?? TournamentType.USER;
-    if (type === TournamentType.TEAMS && !dto.format) {
+    const user = await this.getUserFromAuth0(auth0Id);
+    const { sourceTournamentId, sourcePlayerIds, ...tournamentDto } = dto;
+    const type = tournamentDto.type ?? TournamentType.USER;
+    if (type === TournamentType.TEAMS && !tournamentDto.format) {
       throw new BadRequestException('Team tournaments require a format');
     }
 
-    const tournament = await this.tournamentsRepository.save(
-      this.tournamentsRepository.create({
-        ...dto,
-        type,
-        format: type === TournamentType.TEAMS ? dto.format : null,
-      }),
-    );
+    const tournamentValues = {
+      ...tournamentDto,
+      type,
+      format: type === TournamentType.TEAMS ? tournamentDto.format : null,
+    };
 
-    await this.playersRepository.save(
-      this.playersRepository.create({
+    if (!sourceTournamentId && !sourcePlayerIds?.length) {
+      const tournament = await this.tournamentsRepository.save(
+        this.tournamentsRepository.create(tournamentValues),
+      );
+
+      await this.playersRepository.save(
+        this.playersRepository.create({
+          userId: user.id,
+          tournamentId: tournament.id,
+          role: PlayerRole.OWNER,
+          name: user.name,
+          nickname: user.nickname,
+          imageUrl: user.imageUrl,
+          favoriteTeamSlug: user.favoriteTeamSlug,
+          displayPreference: user.displayPreference,
+          ability: DEFAULT_PLAYER_ABILITY,
+        }),
+      );
+
+      return tournament;
+    }
+
+    if (!sourceTournamentId || !sourcePlayerIds?.length) {
+      throw new BadRequestException(
+        'A source tournament and at least one player are required for copying',
+      );
+    }
+
+    if (new Set(sourcePlayerIds).size !== sourcePlayerIds.length) {
+      throw new BadRequestException('Selected source players must be unique');
+    }
+
+    const sourceActor = await this.findActorForTournament(
+      sourceTournamentId,
+      auth0Id,
+    );
+    this.assertTournamentAdmin(sourceActor);
+
+    return this.playersRepository.manager.transaction(async (manager) => {
+      const sourcePlayers = await manager.find(Player, {
+        where: {
+          tournamentId: sourceTournamentId,
+          id: In(sourcePlayerIds),
+        },
+      });
+      if (sourcePlayers.length !== sourcePlayerIds.length) {
+        throw new BadRequestException(
+          'Every selected player must belong to the source tournament',
+        );
+      }
+
+      const tournament = await manager.save(
+        Tournament,
+        this.tournamentsRepository.create(tournamentValues),
+      );
+      const owner = this.playersRepository.create({
         userId: user.id,
         tournamentId: tournament.id,
         role: PlayerRole.OWNER,
@@ -90,10 +137,67 @@ export class TournamentsService {
         favoriteTeamSlug: user.favoriteTeamSlug,
         displayPreference: user.displayPreference,
         ability: DEFAULT_PLAYER_ABILITY,
-      }),
-    );
+      });
+      await manager.save(Player, owner);
 
-    return tournament;
+      const existingUserIds = new Set([user.id]);
+      const copiedPlayers = sourcePlayers.flatMap((player) => {
+        if (player.userId && existingUserIds.has(player.userId)) {
+          return [];
+        }
+
+        if (player.userId) {
+          existingUserIds.add(player.userId);
+        }
+
+        return [
+          this.playersRepository.create({
+            userId: player.userId,
+            tournamentId: tournament.id,
+            name: player.name,
+            nickname: player.nickname,
+            imageUrl: player.imageUrl,
+            favoriteTeamSlug: player.favoriteTeamSlug,
+            displayPreference: player.displayPreference,
+            role:
+              player.role === PlayerRole.OWNER ? PlayerRole.ADMIN : player.role,
+            ability: player.ability,
+            injury: player.injury,
+            misses: player.misses,
+            velocidad: player.velocidad,
+            posicion: player.posicion,
+            claimCodeHash: null,
+            claimCodeExpiresAt: null,
+          }),
+        ];
+      });
+
+      if (copiedPlayers.length > 0) {
+        await manager.save(Player, copiedPlayers);
+      }
+
+      return tournament;
+    });
+  }
+
+  async getCopySourcePlayers(
+    tournamentId: string,
+    auth0Id: string,
+  ): Promise<Array<{ id: string; name: string; nickname: string | null }>> {
+    const actor = await this.findActorForTournament(tournamentId, auth0Id);
+    this.assertTournamentAdmin(actor);
+
+    const players = await this.playersRepository.find({
+      where: { tournamentId },
+      select: { id: true, name: true, nickname: true },
+      order: { createdAt: 'ASC' },
+    });
+
+    return players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      nickname: player.nickname,
+    }));
   }
 
   async findAll(auth0Id: string): Promise<Tournament[]> {

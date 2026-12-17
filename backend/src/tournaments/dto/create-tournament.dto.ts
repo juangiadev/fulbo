@@ -1,8 +1,11 @@
 import {
+  ArrayUnique,
+  IsArray,
   IsEnum,
   IsOptional,
   IsString,
   IsUrl,
+  IsUUID,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -46,4 +49,14 @@ export class CreateTournamentDto {
     message: 'format must be one of the following values: LIGA, COPA',
   })
   format?: TournamentFormat | null;
+
+  @IsOptional()
+  @IsUUID()
+  sourceTournamentId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  sourcePlayerIds?: string[];
 }

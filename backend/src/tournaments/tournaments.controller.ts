@@ -33,6 +33,11 @@ export class TournamentsController {
     return this.tournamentsService.findAll(user.sub);
   }
 
+  @Get(':id/copy-source-players')
+  getCopySourcePlayers(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.tournamentsService.getCopySourcePlayers(id, user.sub);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.tournamentsService.findOne(id, user.sub);

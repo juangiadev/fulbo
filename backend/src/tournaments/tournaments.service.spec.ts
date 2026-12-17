@@ -272,6 +272,203 @@ describe('TournamentsService', () => {
     });
   });
 
+  describe('create tournament with selected source players', () => {
+    const createOwner = (): User =>
+      ({
+        id: 'user-owner',
+        auth0Id: 'auth0|owner',
+        name: 'Owner',
+        nickname: null,
+        imageUrl: null,
+        favoriteTeamSlug: null,
+        displayPreference: DisplayPreference.IMAGE,
+      }) as User;
+
+    it('creates fresh selected players transactionally and skips the creator', async () => {
+      const owner = createOwner();
+      usersRepository.findOne.mockResolvedValue(owner);
+      jest.spyOn(service, 'findActorForTournament').mockResolvedValue(
+        createPlayer({
+          tournamentId: 'source-1',
+          role: PlayerRole.ADMIN,
+        }),
+      );
+
+      const savedPlayers: Player[] = [];
+      playersRepository.manager.transaction.mockImplementation((callback) => {
+        const manager = {
+          find: jest.fn().mockResolvedValue([
+            createPlayer({
+              id: 'source-owner',
+              tournamentId: 'source-1',
+              userId: owner.id,
+              role: PlayerRole.OWNER,
+            }),
+            createPlayer({
+              id: 'source-admin',
+              tournamentId: 'source-1',
+              userId: 'user-admin',
+              role: PlayerRole.ADMIN,
+              ability: 7,
+              injury: 'Molestia',
+              misses: 2,
+              velocidad: PlayerVelocidad.MEDIA,
+              posicion: PlayerPosicion.DEFENSIVO,
+            }),
+          ]),
+          save: jest.fn((entity, value) => {
+            if (entity === Tournament) {
+              return Promise.resolve({
+                id: 'target-1',
+                name: 'New tournament',
+              } as Tournament);
+            }
+            if (entity === Player) {
+              const players = value as Player | Player[];
+              savedPlayers.push(
+                ...(Array.isArray(players) ? players : [players]),
+              );
+            }
+            return Promise.resolve(value);
+          }),
+        };
+        return callback(manager);
+      });
+      tournamentsRepository.create.mockImplementation((value) => value);
+      playersRepository.create.mockImplementation((value) => value);
+
+      await service.create('auth0|owner', {
+        name: 'New tournament',
+        sourceTournamentId: 'source-1',
+        sourcePlayerIds: ['source-owner', 'source-admin'],
+      });
+
+      expect(savedPlayers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            tournamentId: 'target-1',
+            userId: owner.id,
+            role: PlayerRole.OWNER,
+          }),
+          expect.objectContaining({
+            tournamentId: 'target-1',
+            userId: 'user-admin',
+            role: PlayerRole.ADMIN,
+            ability: 7,
+            injury: 'Molestia',
+            misses: 2,
+            velocidad: PlayerVelocidad.MEDIA,
+            posicion: PlayerPosicion.DEFENSIVO,
+            claimCodeHash: null,
+            claimCodeExpiresAt: null,
+          }),
+        ]),
+      );
+      expect(savedPlayers).toHaveLength(2);
+      expect(savedPlayers).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'source-owner' }),
+          expect.objectContaining({ id: 'source-admin' }),
+        ]),
+      );
+    });
+
+    it('rejects duplicate selections before creating a target tournament', async () => {
+      usersRepository.findOne.mockResolvedValue(createOwner());
+
+      await expect(
+        service.create('auth0|owner', {
+          name: 'New tournament',
+          sourceTournamentId: 'source-1',
+          sourcePlayerIds: ['source-player', 'source-player'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(tournamentsRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects selected players that do not belong to the source tournament', async () => {
+      usersRepository.findOne.mockResolvedValue(createOwner());
+      jest.spyOn(service, 'findActorForTournament').mockResolvedValue(
+        createPlayer({
+          tournamentId: 'source-1',
+          role: PlayerRole.OWNER,
+        }),
+      );
+      playersRepository.manager.transaction.mockImplementation((callback) =>
+        callback({
+          find: jest.fn().mockResolvedValue([]),
+          save: jest.fn(),
+        }),
+      );
+
+      await expect(
+        service.create('auth0|owner', {
+          name: 'New tournament',
+          sourceTournamentId: 'source-1',
+          sourcePlayerIds: ['missing-player'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(tournamentsRepository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('copy source player list', () => {
+    it('returns an ordered minimal player projection to source admins', async () => {
+      jest.spyOn(service, 'findActorForTournament').mockResolvedValue(
+        createPlayer({
+          tournamentId: 'source-1',
+          role: PlayerRole.ADMIN,
+        }),
+      );
+      playersRepository.find.mockResolvedValue([
+        createPlayer({
+          id: 'player-1',
+          tournamentId: 'source-1',
+          name: 'Ana',
+          nickname: 'Ani',
+          imageUrl: 'https://example.test/ana.png',
+        }),
+        createPlayer({
+          id: 'player-2',
+          tournamentId: 'source-1',
+          name: 'Bruno',
+          nickname: null,
+          ability: 9,
+        }),
+      ]);
+
+      await expect(
+        service.getCopySourcePlayers('source-1', 'auth0|admin'),
+      ).resolves.toEqual([
+        { id: 'player-1', name: 'Ana', nickname: 'Ani' },
+        { id: 'player-2', name: 'Bruno', nickname: null },
+      ]);
+
+      expect(playersRepository.find).toHaveBeenCalledWith({
+        where: { tournamentId: 'source-1' },
+        select: { id: true, name: true, nickname: true },
+        order: { createdAt: 'ASC' },
+      });
+    });
+
+    it('rejects source players who are not tournament admins', async () => {
+      jest.spyOn(service, 'findActorForTournament').mockResolvedValue(
+        createPlayer({
+          tournamentId: 'source-1',
+          role: PlayerRole.USER,
+        }),
+      );
+
+      await expect(
+        service.getCopySourcePlayers('source-1', 'auth0|player'),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(playersRepository.find).not.toHaveBeenCalled();
+    });
+  });
+
   it('rejects imports from the same tournament', async () => {
     await expect(
       service.importPlayers('tournament-1', 'auth0|owner', {

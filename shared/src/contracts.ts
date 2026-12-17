@@ -84,6 +84,8 @@ export interface CreateTournamentInput {
   name: string;
   type?: TournamentType;
   format?: TournamentFormat | null;
+  sourceTournamentId?: string;
+  sourcePlayerIds?: string[];
 }
 
 export interface ImportTournamentPlayersRequest {
