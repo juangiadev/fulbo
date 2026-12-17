@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-guided-choice.html",
+  "handoffs": {
+    "01-guided-choice.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-17T17:57:20.337Z",
+      "startedAt": "2026-12-17T17:57:32.197Z",
+      "implementedAt": "2026-12-17T18:04:02.047Z",
+      "feature": "odd/tasks/selective-tournament-player-copy.md",
+      "note": "Implemented the guided two-step tournament creation flow; frontend build and lint pass."
+    }
+  }
+}

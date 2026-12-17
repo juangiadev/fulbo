@@ -32,7 +32,7 @@ function SelectionOption({ description, onSelect, selected, title }: SelectionOp
 export function FormPage() {
   const navigate = useNavigate();
   const { tournamentId } = useParams();
-  const { createTournament, data, loadTournaments, updateTournament } = useAppContext();
+  const { data, loadTournaments, updateTournament } = useAppContext();
   const isEdit = Boolean(tournamentId);
 
   const tournament = data.tournaments.find((item) => item.id === tournamentId);
@@ -87,7 +87,7 @@ export function FormPage() {
         <section aria-labelledby="tournament-form-title" className={styles.formCard}>
           <div className={styles.cardTopline}>
             <h2 id="tournament-form-title">Ficha del torneo</h2>
-            <span aria-hidden="true">01 / 01</span>
+            <span aria-hidden="true">01 / 02</span>
           </div>
 
           <form
@@ -107,21 +107,17 @@ export function FormPage() {
                     success: { title: 'Torneo actualizado' },
                     error: { title: 'No se pudo guardar el torneo' },
                   });
-                } else {
-                  await sileo.promise(
-                    createTournament({
-                      name: trimmedName,
-                      type: selectedType,
-                      ...(selectedType === TournamentType.TEAMS ? { format: selectedFormat } : {}),
-                    }),
-                    {
-                      loading: { title: 'Creando torneo...' },
-                      success: { title: 'Torneo creado' },
-                      error: { title: 'No se pudo guardar el torneo' },
-                    },
-                  );
+                  navigate('/tournaments', { replace: true });
+                  return;
                 }
-                navigate('/tournaments', { replace: true });
+
+                navigate('/tournaments/new/players', {
+                  state: {
+                    name: trimmedName,
+                    type: selectedType,
+                    ...(selectedType === TournamentType.TEAMS ? { format: selectedFormat } : {}),
+                  },
+                });
               } finally {
                 setIsSubmitting(false);
               }

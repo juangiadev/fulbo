@@ -295,6 +295,10 @@ export const apiClient = {
       method: 'DELETE',
     }),
   getPlayers: (tournamentId: string) => request<PlayerContract[]>(`/tournaments/${tournamentId}/players`),
+  getCopySourcePlayers: (tournamentId: string) =>
+    request<Array<Pick<PlayerContract, 'id' | 'name' | 'nickname'>>>(
+      `/tournaments/${tournamentId}/copy-source-players`,
+    ),
   getPlayer: (tournamentId: string, playerId: string) =>
     request<PlayerContract>(`/tournaments/${tournamentId}/players/${playerId}`),
   createGuestPlayer: (

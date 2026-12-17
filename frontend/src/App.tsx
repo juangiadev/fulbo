@@ -6,6 +6,7 @@ import { ProfilePage } from "./pages/profile/ProfilePage";
 import { JoinPage } from "./pages/tournaments/join/JoinPage";
 import { OverviewPage } from "./pages/tournaments/overview/OverviewPage";
 import { FormPage } from "./pages/tournaments/form/FormPage";
+import { CopyPlayersPage } from "./pages/tournaments/player-copy/CopyPlayersPage";
 import { GuestInvitePage } from "./pages/tournaments/invitations/GuestInvitePage";
 import { JoinRequestsPage } from "./pages/tournaments/requests/JoinRequestsPage";
 import { DetailsPage as MatchDetailsPage } from "./pages/tournaments/matches/DetailsPage";
@@ -73,6 +74,10 @@ function App() {
                 <Route
                     element={<FormPage />}
                     path="/tournaments/new"
+                />
+                <Route
+                    element={<CopyPlayersPage />}
+                    path="/tournaments/new/players"
                 />
                 <Route
                     element={<FormPage />}
