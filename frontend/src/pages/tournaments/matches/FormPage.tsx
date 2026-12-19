@@ -447,10 +447,12 @@ export function FormPage() {
           ) : (
             <MatchPlayersTableBuilder
               canEdit={permissions.canCreateMatches}
+              key={tournamentId}
               players={players}
               ref={tableRef}
               showSaveButton={false}
               templateConfig={appliedTemplateConfig}
+              tournamentId={tournamentId}
               variant="panel"
             />
           )}

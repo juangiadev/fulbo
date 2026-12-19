@@ -354,6 +354,42 @@
   transform: translateY(-1px);
 }
 
+.balanceOptions {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.35rem 0.75rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 15px;
+  background: rgba(2, 20, 11, 0.3);
+}
+
+.balanceOptions legend {
+  padding: 0 0.35rem;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.leaderMatchupOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.leaderMatchupOption input {
+  flex: 0 0 auto;
+  accent-color: #e8c65c;
+}
+
+.standingsStatus {
+  margin-block-start: 0.35rem;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
 .lineupTools .balanceButton {
   border-color: #f1d77d;
   background: #e8c65c;

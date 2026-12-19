@@ -12,6 +12,7 @@ type BalanceablePlayer = Pick<
 export interface BalancedMatchTeams {
   teamAPlayerIds: string[];
   teamBPlayerIds: string[];
+  leaderMatchup?: "applied" | "no-matchup" | "infeasible";
 }
 
 export function getEffectivePlayerAbility(
@@ -96,14 +97,38 @@ export function balanceMatchTeams(
   selectedPlayerIds: readonly string[],
   players: readonly BalanceablePlayer[],
   random: () => number = Math.random,
+  standingsPlayerIds?: readonly string[],
 ): BalancedMatchTeams {
   const playersById = new Map(players.map((player) => [player.id, player]));
   const selectedPlayers = Array.from(new Set(selectedPlayerIds))
     .map((playerId) => playersById.get(playerId))
     .filter((player): player is BalanceablePlayer => Boolean(player));
 
+  // Read the official positions before checking who is in this match.
+  const [leaderId, ...challengerIds] = standingsPlayerIds?.slice(0, 3) ?? [];
+  const isSelected = (id: string) => selectedPlayers.some((player) => player.id === id);
+  const selectedChallengers = challengerIds.filter(isSelected);
+  const hasMatchup = leaderId !== undefined && isSelected(leaderId) && selectedChallengers.length > 0;
+  let bestMeetsMatchup = false;
+
+  const buildResult = (
+    teamA: readonly BalanceablePlayer[],
+    teamB: readonly BalanceablePlayer[],
+  ): BalancedMatchTeams => {
+    const result: BalancedMatchTeams = {
+      teamAPlayerIds: teamA.map((player) => player.id),
+      teamBPlayerIds: teamB.map((player) => player.id),
+    };
+    if (standingsPlayerIds !== undefined) {
+      result.leaderMatchup = !hasMatchup
+        ? "no-matchup"
+        : bestMeetsMatchup ? "applied" : "infeasible";
+    }
+    return result;
+  };
+
   if (selectedPlayers.length === 0) {
-    return { teamAPlayerIds: [], teamBPlayerIds: [] };
+    return buildResult([], []);
   }
 
   const shuffledPlayers = shufflePlayers(selectedPlayers, random);
@@ -116,8 +141,8 @@ export function balanceMatchTeams(
 
   if (shuffledPlayers.length === 1) {
     return teamASize === 1
-      ? { teamAPlayerIds: [shuffledPlayers[0].id], teamBPlayerIds: [] }
-      : { teamAPlayerIds: [], teamBPlayerIds: [shuffledPlayers[0].id] };
+      ? buildResult(shuffledPlayers, [])
+      : buildResult([], shuffledPlayers);
   }
 
   const goalkeeperCount = shuffledPlayers.filter(isGoalkeeper).length;
@@ -137,8 +162,17 @@ export function balanceMatchTeams(
       return;
     }
 
+    // Prefer full opposition over any score improvement, but only in valid lineups.
+    const meetsMatchup = hasMatchup && selectedChallengers.every(
+      (id) => teamAIdSet.has(id) !== teamAIdSet.has(leaderId),
+    );
+    if (bestMeetsMatchup && !meetsMatchup) {
+      return;
+    }
+
     const score = getBalanceScore(teamA, teamB);
-    if (score < bestScore) {
+    if (meetsMatchup !== bestMeetsMatchup || score < bestScore) {
+      bestMeetsMatchup = meetsMatchup;
       bestScore = score;
       optimalTeams.length = 0;
       optimalTeams.push(teamA);
@@ -174,15 +208,7 @@ export function balanceMatchTeams(
   const teamAIdSet = new Set(teamA.map((player) => player.id));
   const teamB = shuffledPlayers.filter((player) => !teamAIdSet.has(player.id));
 
-  if (teamA.length === teamB.length && random() < 0.5) {
-    return {
-      teamAPlayerIds: teamB.map((player) => player.id),
-      teamBPlayerIds: teamA.map((player) => player.id),
-    };
-  }
-
-  return {
-    teamAPlayerIds: teamA.map((player) => player.id),
-    teamBPlayerIds: teamB.map((player) => player.id),
-  };
+  return teamA.length === teamB.length && random() < 0.5
+    ? buildResult(teamB, teamA)
+    : buildResult(teamA, teamB);
 }

@@ -383,11 +383,13 @@ export function EditPage() {
             ) : (
               <MatchPlayersTableBuilder
                 canEdit={permissions.canEditTournament}
+                key={tournamentId}
                 matchId={selectedMatch.id}
                 onSummaryChange={setTableSummary}
                 players={players}
                 ref={tableRef}
                 showSaveButton={false}
+                tournamentId={tournamentId}
                 variant="panel"
               />
             )}

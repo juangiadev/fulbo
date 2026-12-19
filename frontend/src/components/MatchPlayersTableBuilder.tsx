@@ -33,6 +33,7 @@ interface RowItem {
 interface MatchPlayersTableBuilderProps {
   players: PlayerContract[];
   canEdit: boolean;
+  tournamentId: string;
   matchId?: string;
   showSaveButton?: boolean;
   templateConfig?: MatchPlayersTableTemplateConfig | null;
@@ -46,6 +47,10 @@ interface MatchPlayersTableBuilderProps {
     teamBGoals: number;
   }) => void;
 }
+
+type LeaderMatchupStandings =
+  | { status: "off" | "loading" | "unavailable" }
+  | { status: "ready"; playerIds: string[] };
 
 export interface MatchPlayersTableBuilderRef {
   saveLineup: () => Promise<void>;
@@ -97,6 +102,7 @@ export const MatchPlayersTableBuilder = forwardRef<
   {
     players,
     canEdit,
+    tournamentId,
     matchId,
     showSaveButton = true,
     templateConfig = null,
@@ -121,6 +127,39 @@ export const MatchPlayersTableBuilder = forwardRef<
   const [teamBColor, setTeamBColor] = useState(DEFAULT_TEAM_B_COLOR);
   const [isLoadingLineup, setIsLoadingLineup] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [matchupStandings, setMatchupStandings] = useState<LeaderMatchupStandings>({
+    status: "off",
+  });
+  const wantsLeaderMatchup = matchupStandings.status !== "off";
+  const isLoadingStandings = matchupStandings.status === "loading";
+
+  useEffect(() => {
+    if (!wantsLeaderMatchup) {
+      return;
+    }
+
+    let isActive = true;
+    void apiClient
+      .getTournamentSummary(tournamentId)
+      .then(({ standings }) => {
+        if (isActive) {
+          setMatchupStandings(
+            standings.length
+              ? { status: "ready", playerIds: standings.map(({ playerId }) => playerId) }
+              : { status: "unavailable" },
+          );
+        }
+      })
+      .catch(() => {
+        if (isActive) {
+          setMatchupStandings({ status: "unavailable" });
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [tournamentId, wantsLeaderMatchup]);
 
   const getPlayerLabel = (player: PlayerContract): string => {
     const baseName = player.nickname ?? player.name;
@@ -417,14 +456,28 @@ export const MatchPlayersTableBuilder = forwardRef<
   };
 
   const generateBalancedTeams = () => {
-    if (!canEdit || isLoadingLineup || isSaving) {
+    if (!canEdit || isLoadingLineup || isSaving || isLoadingStandings) {
       return;
     }
 
-    const { teamAPlayerIds, teamBPlayerIds } = balanceMatchTeams(
+    const { teamAPlayerIds, teamBPlayerIds, leaderMatchup } = balanceMatchTeams(
       selectedPlayerIds,
       players,
+      undefined,
+      matchupStandings.status === "ready" ? matchupStandings.playerIds : undefined,
     );
+
+    const fallbackReason =
+      matchupStandings.status === "unavailable"
+        ? "La tabla de posiciones no está disponible."
+        : leaderMatchup === "no-matchup"
+          ? "Para este cruce, seleccioná al líder y al menos al 2.º o al 3.º de la tabla."
+          : leaderMatchup === "infeasible"
+            ? "No se pudo armar el cruce sin cambiar el tamaño de los equipos o el reparto de arqueros."
+            : null;
+    if (fallbackReason) {
+      sileo.info({ title: "Se usó el balance habitual", description: fallbackReason });
+    }
 
     setRows((previousRows) => {
       const goalsByPlayerId = new Map<string, number>();
@@ -749,6 +802,28 @@ export const MatchPlayersTableBuilder = forwardRef<
             ))}
           </div>
 
+          {canEdit ? (
+            <fieldset className={styles.balanceOptions}>
+              <legend>Opciones de balanceo</legend>
+              <label className={styles.leaderMatchupOption}>
+                <input
+                  checked={wantsLeaderMatchup}
+                  disabled={isLoadingLineup || isSaving}
+                  onChange={(event) =>
+                    setMatchupStandings({ status: event.target.checked ? "loading" : "off" })
+                  }
+                  type="checkbox"
+                />
+                Enfrentar al líder con el 2.º y el 3.º
+              </label>
+              {isLoadingStandings ? (
+                <div className={styles.standingsStatus} role="status">
+                  Cargando la tabla de posiciones…
+                </div>
+              ) : null}
+            </fieldset>
+          ) : null}
+
           <div className={`${styles.actions} ${styles.lineupTools}`}>
             <button
               aria-label="Visibilidad de habilidades de jugadores y equipos"
@@ -795,9 +870,10 @@ export const MatchPlayersTableBuilder = forwardRef<
                   Quitar asignaciones
                 </button>
                 <button
+                  aria-busy={isLoadingStandings}
                   className={`${buttonStyles.ghost} ${styles.lineupToolButton} ${styles.balanceButton}`}
                   disabled={
-                    selectedPlayerCount === 0 || isLoadingLineup || isSaving
+                    selectedPlayerCount === 0 || isLoadingLineup || isSaving || isLoadingStandings
                   }
                   onClick={generateBalancedTeams}
                   type="button"
