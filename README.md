@@ -54,6 +54,29 @@ Defaults:
 - Web: `http://localhost:5173`
 - Postgres: `localhost:5432` (from `docker-compose.yml`)
 
+## Seed a local demo tournament
+
+With the repo's local Docker Compose `postgres` service already running and its
+schema migrated, start the app and sign in once to sync your local user. Then
+run this from the repo root with the exact email stored for that user:
+
+```bash
+pnpm -C backend run seed:demo --owner-email 'you@example.com'
+pnpm -C backend run seed:demo --help
+```
+
+The command creates one private **Demo Tournament** with 20 mock players with
+varied ratings and positions and distinct favorite-team badges. It links one
+of those players to your account as the owner so the tournament appears when
+you sign in. It does not create or change a user. Re-running it reports that the
+tournament already exists and leaves it and its roster untouched.
+
+This is a manual CLI, not an HTTP endpoint. It refuses `NODE_ENV=production`,
+ignores `DATABASE_URL` and Docker/Compose target overrides, and connects only to
+the checked-in Compose `postgres` service through its in-container Unix socket
+on Docker's default local context. It does not start Docker services, run
+migrations, or reset data.
+
 ## Environment variables
 
 - Backend: copy `backend/.env.example` -> `backend/.env`

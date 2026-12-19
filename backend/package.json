@@ -8,6 +8,7 @@
   "packageManager": "pnpm@11.5.3",
   "scripts": {
     "build": "nest build",
+    "seed:demo": "node scripts/seed-demo.cjs",
     "typeorm": "typeorm-ts-node-commonjs -d src/database/data-source.ts",
     "migration:create": "pnpm run typeorm migration:create src/database/migrations/NewMigration",
     "migration:generate": "pnpm run typeorm migration:generate src/database/migrations/AutoMigration",
