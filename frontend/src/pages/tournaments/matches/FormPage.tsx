@@ -24,6 +24,7 @@ import {
   type MatchPlayersTableBuilderRef,
   type MatchPlayersTableTemplateConfig,
 } from "../../../components/MatchPlayersTableBuilder";
+import { MATCH_LINEUP_DEFAULTS, splitLineupTeams } from "../../../components/matchLineupPresentation";
 import {
   TeamMatchResultEditor,
   type TeamMatchResultEditorRef,
@@ -44,24 +45,11 @@ interface MatchCreationTemplate {
 
 const DEFAULT_PLAYERS_PER_TEAM = 5;
 
-function splitTemplateTeams(teams: TeamContract[]): {
-  teamA: TeamContract | null;
-  teamB: TeamContract | null;
-} {
-  const byNameA = teams.find((team) => team.name === "Team A") ?? null;
-  const byNameB = teams.find((team) => team.name === "Team B") ?? null;
-  const fallbackA = byNameA ?? teams[0] ?? null;
-  const fallbackB =
-    byNameB ?? teams.find((team) => team.id !== fallbackA?.id) ?? null;
-
-  return { teamA: fallbackA, teamB: fallbackB };
-}
-
 function buildTemplateFromMatch(
   match: MatchContract,
   teams: TeamContract[],
 ): MatchCreationTemplate {
-  const { teamA, teamB } = splitTemplateTeams(teams);
+  const { teamA, teamB } = splitLineupTeams(teams);
   const playersPerTeam = Math.max(
     teamA?.playerTeams?.length ?? 0,
     teamB?.playerTeams?.length ?? 0,
@@ -75,10 +63,10 @@ function buildTemplateFromMatch(
     stage: match.stage,
     teamConfig: {
       playersPerTeam,
-      teamAName: teamA?.name ?? "Team A",
-      teamBName: teamB?.name ?? "Team B",
-      teamAColor: teamA?.color ?? "#0b2818",
-      teamBColor: teamB?.color ?? "#f2f2f2",
+      teamAName: teamA?.name ?? MATCH_LINEUP_DEFAULTS.teamAName,
+      teamBName: teamB?.name ?? MATCH_LINEUP_DEFAULTS.teamBName,
+      teamAColor: teamA?.color ?? MATCH_LINEUP_DEFAULTS.teamAColor,
+      teamBColor: teamB?.color ?? MATCH_LINEUP_DEFAULTS.teamBColor,
     },
   };
 }

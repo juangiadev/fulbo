@@ -1,3 +1,22 @@
+.lineup {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.abilityToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.45rem;
+  min-height: 44px;
+}
+
+.abilityToggle:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 3px;
+}
+
 .tableWrap {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -38,18 +57,12 @@
 }
 
 .playerCell {
+  --lineup-display: grid;
   min-width: 0;
 }
 
 .playerCell > * + * {
   margin-top: 0.35rem;
-}
-
-.playerName {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .formCell {
@@ -138,11 +151,11 @@
     display: inline-flex;
   }
 
-  .playerName {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: initial;
-    line-height: 1.15;
+  .playerCell {
+    --lineup-font-size: 0.75rem;
+    --lineup-ability-columns: minmax(0, 1fr) 3.5ch 3.5ch 3.5ch;
+    --lineup-trait-columns: minmax(0, 1fr) 3.5ch 3.5ch;
+    --lineup-cell-padding: 0.25ch;
   }
 
   .formBox {
@@ -150,6 +163,14 @@
     height: 1.15rem;
     border-radius: 4px;
     font-size: 0.62rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .playerCell {
+    --lineup-name-column: 1 / -1;
+    --lineup-ability-columns: repeat(3, minmax(0, 1fr));
+    --lineup-trait-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

@@ -7,11 +7,19 @@ import type {
 import { TeamResult } from '@shared/enums';
 import { useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../api/client';
+import buttonStyles from '../styles/Button.module.css';
+import { MatchLineupAbilityToggle, MatchLineupPlayer } from './MatchLineupPlayer';
+import {
+  lineupPositionRank,
+  MATCH_LINEUP_DEFAULTS,
+  splitLineupTeams,
+} from './matchLineupPresentation';
 import styles from './MatchPlayersTableReadonly.module.css';
 
 interface MatchPlayersTableReadonlyProps {
   matchId: string;
   players: PlayerContract[];
+  canViewPlayerPrivateDetails: boolean;
 }
 
 const withAlpha = (hex: string, alpha: string): string =>
@@ -23,14 +31,6 @@ const PLAYER_FORM_LABELS = {
   [TeamResult.DRAW]: 'E',
   [TeamResult.PENDING]: '-',
 } as const;
-
-function splitTeams(teams: TeamContract[]): { teamA: TeamContract | null; teamB: TeamContract | null } {
-  const byNameA = teams.find((team) => team.name === 'Team A') ?? null;
-  const byNameB = teams.find((team) => team.name === 'Team B') ?? null;
-  const fallbackA = byNameA ?? teams[0] ?? null;
-  const fallbackB = byNameB ?? teams.find((team) => team.id !== fallbackA?.id) ?? null;
-  return { teamA: fallbackA, teamB: fallbackB };
-}
 
 interface PlayerRecentFormProps {
   items: PlayerRecentMatchResultContract[];
@@ -72,8 +72,13 @@ function PlayerRecentForm({ items, className }: PlayerRecentFormProps) {
   );
 }
 
-export function MatchPlayersTableReadonly({ matchId, players }: MatchPlayersTableReadonlyProps) {
+export function MatchPlayersTableReadonly({
+  matchId,
+  players,
+  canViewPlayerPrivateDetails,
+}: MatchPlayersTableReadonlyProps) {
   const [teams, setTeams] = useState<TeamContract[]>([]);
+  const [showAbility, setShowAbility] = useState(true);
   const [recentFormByPlayerId, setRecentFormByPlayerId] = useState<
     Record<string, PlayerRecentMatchResultContract[]>
   >({});
@@ -108,15 +113,20 @@ export function MatchPlayersTableReadonly({ matchId, players }: MatchPlayersTabl
   }, [matchId]);
 
   const data = useMemo(() => {
-    const { teamA, teamB } = splitTeams(teams);
-    const teamAPlayers = ((teamA?.playerTeams as PlayerTeamContract[] | undefined) ?? []).map((item) => ({
-      ...item,
-      player: players.find((player) => player.id === item.playerId),
-    }));
-    const teamBPlayers = ((teamB?.playerTeams as PlayerTeamContract[] | undefined) ?? []).map((item) => ({
-      ...item,
-      player: players.find((player) => player.id === item.playerId),
-    }));
+    const { teamA, teamB } = splitLineupTeams(teams);
+    const playerById = new Map(players.map((player) => [player.id, player]));
+    const getLineup = (team: TeamContract | null) => {
+      const lineup = ((team?.playerTeams as PlayerTeamContract[] | undefined) ?? []).map((item) => ({
+        ...item,
+        player: playerById.get(item.playerId),
+      }));
+      if (canViewPlayerPrivateDetails) {
+        lineup.sort((a, b) => lineupPositionRank(a.player?.posicion) - lineupPositionRank(b.player?.posicion));
+      }
+      return lineup;
+    };
+    const teamAPlayers = getLineup(teamA);
+    const teamBPlayers = getLineup(teamB);
 
     const rowCount = Math.max(teamAPlayers.length, teamBPlayers.length, 1);
     const rows = Array.from({ length: rowCount }, (_, index) => ({
@@ -125,69 +135,89 @@ export function MatchPlayersTableReadonly({ matchId, players }: MatchPlayersTabl
     }));
 
     return {
-      teamAName: teamA?.name ?? 'Team A',
-      teamBName: teamB?.name ?? 'Team B',
-      teamAColor: teamA?.color ?? '#0b2818',
-      teamBColor: teamB?.color ?? '#f2f2f2',
+      teamAName: teamA?.name ?? MATCH_LINEUP_DEFAULTS.teamAName,
+      teamBName: teamB?.name ?? MATCH_LINEUP_DEFAULTS.teamBName,
+      teamAColor: teamA?.color ?? MATCH_LINEUP_DEFAULTS.teamAColor,
+      teamBColor: teamB?.color ?? MATCH_LINEUP_DEFAULTS.teamBColor,
       rows,
       isEmpty: teamAPlayers.length === 0 && teamBPlayers.length === 0,
     };
-  }, [players, teams]);
+  }, [canViewPlayerPrivateDetails, players, teams]);
 
   if (data.isEmpty) {
     return <p className={styles.muted}>No hay jugadores cargados en este partido.</p>;
   }
 
+  const renderPlayer = (player: PlayerContract | undefined, teamColor: string) => (
+    player ? (
+      <MatchLineupPlayer
+        name={player.nickname ?? player.name}
+        privateDetails={canViewPlayerPrivateDetails ? player : undefined}
+        showAbility={showAbility}
+        teamColor={teamColor}
+      />
+    ) : '-'
+  );
+
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <colgroup>
-          <col className={styles.goalsCol} />
-          <col className={styles.formCol} />
-          <col className={styles.teamCol} />
-          <col className={styles.teamCol} />
-          <col className={styles.formCol} />
-          <col className={styles.goalsCol} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamAColor, '66') }}>Goles</th>
-            <th className={styles.formCol} style={{ backgroundColor: withAlpha(data.teamAColor, '66') }}>Ult. 5</th>
-            <th className={styles.teamACol} style={{ backgroundColor: withAlpha(data.teamAColor, '66') }}>{data.teamAName}</th>
-            <th style={{ backgroundColor: withAlpha(data.teamBColor, '66') }}>{data.teamBName}</th>
-            <th className={styles.formCol} style={{ backgroundColor: withAlpha(data.teamBColor, '66') }}>Ult. 5</th>
-            <th className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamBColor, '66') }}>Goles</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map((row, index) => (
-            <tr key={`readonly-row-${index + 1}`}>
-              <td className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamAColor, '33') }}>{row.teamA?.goals ?? 0}</td>
-              <td className={styles.formCell} style={{ backgroundColor: withAlpha(data.teamAColor, '33') }}>
-                <PlayerRecentForm items={recentFormByPlayerId[row.teamA?.playerId ?? ''] ?? []} />
-              </td>
-              <td className={`${styles.teamACol} ${styles.playerCell}`} style={{ backgroundColor: withAlpha(data.teamAColor, '33') }}>
-                <span className={styles.playerName}>{row.teamA?.player?.nickname ?? row.teamA?.player?.name ?? '-'}</span>
-                <PlayerRecentForm
-                  className={styles.mobileFormList}
-                  items={recentFormByPlayerId[row.teamA?.playerId ?? ''] ?? []}
-                />
-              </td>
-              <td className={styles.playerCell} style={{ backgroundColor: withAlpha(data.teamBColor, '33') }}>
-                <span className={styles.playerName}>{row.teamB?.player?.nickname ?? row.teamB?.player?.name ?? '-'}</span>
-                <PlayerRecentForm
-                  className={styles.mobileFormList}
-                  items={recentFormByPlayerId[row.teamB?.playerId ?? ''] ?? []}
-                />
-              </td>
-              <td className={styles.formCell} style={{ backgroundColor: withAlpha(data.teamBColor, '33') }}>
-                <PlayerRecentForm items={recentFormByPlayerId[row.teamB?.playerId ?? ''] ?? []} />
-              </td>
-              <td className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamBColor, '33') }}>{row.teamB?.goals ?? 0}</td>
+    <div className={styles.lineup}>
+      {canViewPlayerPrivateDetails ? (
+        <MatchLineupAbilityToggle
+          className={`${buttonStyles.ghost} ${styles.abilityToggle}`}
+          onToggle={() => setShowAbility((isVisible) => !isVisible)}
+          showAbility={showAbility}
+        />
+      ) : null}
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <colgroup>
+            <col className={styles.goalsCol} />
+            <col className={styles.formCol} />
+            <col className={styles.teamCol} />
+            <col className={styles.teamCol} />
+            <col className={styles.formCol} />
+            <col className={styles.goalsCol} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamAColor, '66') }}>Goles</th>
+              <th className={styles.formCol} style={{ backgroundColor: withAlpha(data.teamAColor, '66') }}>Ult. 5</th>
+              <th className={styles.teamACol} style={{ backgroundColor: withAlpha(data.teamAColor, '66') }}>{data.teamAName}</th>
+              <th style={{ backgroundColor: withAlpha(data.teamBColor, '66') }}>{data.teamBName}</th>
+              <th className={styles.formCol} style={{ backgroundColor: withAlpha(data.teamBColor, '66') }}>Ult. 5</th>
+              <th className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamBColor, '66') }}>Goles</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.rows.map((row, index) => (
+              <tr key={`readonly-row-${index + 1}`}>
+                <td className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamAColor, '33') }}>{row.teamA?.goals ?? 0}</td>
+                <td className={styles.formCell} style={{ backgroundColor: withAlpha(data.teamAColor, '33') }}>
+                  <PlayerRecentForm items={recentFormByPlayerId[row.teamA?.playerId ?? ''] ?? []} />
+                </td>
+                <td className={`${styles.teamACol} ${styles.playerCell}`} style={{ backgroundColor: withAlpha(data.teamAColor, '33') }}>
+                  {renderPlayer(row.teamA?.player, data.teamAColor)}
+                  <PlayerRecentForm
+                    className={styles.mobileFormList}
+                    items={recentFormByPlayerId[row.teamA?.playerId ?? ''] ?? []}
+                  />
+                </td>
+                <td className={styles.playerCell} style={{ backgroundColor: withAlpha(data.teamBColor, '33') }}>
+                  {renderPlayer(row.teamB?.player, data.teamBColor)}
+                  <PlayerRecentForm
+                    className={styles.mobileFormList}
+                    items={recentFormByPlayerId[row.teamB?.playerId ?? ''] ?? []}
+                  />
+                </td>
+                <td className={styles.formCell} style={{ backgroundColor: withAlpha(data.teamBColor, '33') }}>
+                  <PlayerRecentForm items={recentFormByPlayerId[row.teamB?.playerId ?? ''] ?? []} />
+                </td>
+                <td className={styles.goalsCol} style={{ backgroundColor: withAlpha(data.teamBColor, '33') }}>{row.teamB?.goals ?? 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

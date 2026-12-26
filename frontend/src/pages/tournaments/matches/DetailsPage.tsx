@@ -11,6 +11,8 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { sileo } from 'sileo';
 import { ContentSpinner } from '../../../components/ContentSpinner';
 import { MatchPlayersTableReadonly } from '../../../components/MatchPlayersTableReadonly';
+import { MATCH_LINEUP_DEFAULTS } from '../../../components/matchLineupPresentation';
+import { useTournamentPermissions } from '../../../hooks/useTournamentPermissions';
 import { apiClient } from '../../../api/client';
 import { useAppContext } from '../../../state/AppContext';
 import buttonStyles from '../../../styles/Button.module.css';
@@ -37,6 +39,7 @@ function enqueueStateUpdate(callback: () => void): void {
 export function DetailsPage() {
   const { tournamentId, matchId } = useParams();
   const { data } = useAppContext();
+  const permissions = useTournamentPermissions(tournamentId);
   const [matches, setMatches] = useState<MatchContract[]>([]);
   const [players, setPlayers] = useState<PlayerContract[]>([]);
   const [teams, setTeams] = useState<TeamContract[]>([]);
@@ -217,10 +220,10 @@ export function DetailsPage() {
     return {
       teamA,
       teamB,
-      teamAName: teamA?.name ?? 'Team A',
-      teamBName: teamB?.name ?? 'Team B',
-      teamAColor: teamA?.color ?? '#0b2818',
-      teamBColor: teamB?.color ?? '#f2f2f2',
+      teamAName: teamA?.name ?? (isTeamTournament ? 'Team A' : MATCH_LINEUP_DEFAULTS.teamAName),
+      teamBName: teamB?.name ?? (isTeamTournament ? 'Team B' : MATCH_LINEUP_DEFAULTS.teamBName),
+      teamAColor: teamA?.color ?? (isTeamTournament ? '#0b2818' : MATCH_LINEUP_DEFAULTS.teamAColor),
+      teamBColor: teamB?.color ?? (isTeamTournament ? '#f2f2f2' : MATCH_LINEUP_DEFAULTS.teamBColor),
       teamAGoals,
       teamBGoals,
     };
@@ -295,7 +298,13 @@ export function DetailsPage() {
         <p className={styles.meta}>Estado: {selectedMatch.status === MatchStatus.PENDING ? 'Pendiente' : 'Finalizado'}</p>
       </article>
 
-      {isTeamTournament ? null : <MatchPlayersTableReadonly matchId={selectedMatch.id} players={players} />}
+      {isTeamTournament ? null : (
+        <MatchPlayersTableReadonly
+          matchId={selectedMatch.id}
+          players={players}
+          canViewPlayerPrivateDetails={permissions.canViewPlayerPrivateDetails}
+        />
+      )}
 
       <div className={styles.resultTableWrap}>
         <table className={styles.resultTable}>

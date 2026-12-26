@@ -23,6 +23,7 @@ import {
   MatchPlayersTableBuilder,
   type MatchPlayersTableBuilderRef,
 } from '../../../components/MatchPlayersTableBuilder';
+import { MATCH_LINEUP_DEFAULTS } from '../../../components/matchLineupPresentation';
 import {
   TeamMatchResultEditor,
   type TeamMatchResultEditorRef,
@@ -35,6 +36,8 @@ export function EditPage() {
   const navigate = useNavigate();
   const { tournamentId, matchId } = useParams();
   const { data } = useAppContext();
+  const tournament = data.tournaments.find((item) => item.id === tournamentId);
+  const isTeamTournament = tournament?.type === TournamentType.TEAMS;
   const [matches, setMatches] = useState<MatchContract[]>([]);
   const [players, setPlayers] = useState<PlayerContract[]>([]);
   const [tournamentTeams, setTournamentTeams] = useState<TournamentTeamContract[]>([]);
@@ -48,10 +51,14 @@ export function EditPage() {
   const [placeUrlDraft, setPlaceUrlDraft] = useState('');
   const [kickoffAtDraft, setKickoffAtDraft] = useState('');
   const [tableSummary, setTableSummary] = useState({
-    teamAName: 'Team A',
-    teamBName: 'Team B',
-    teamAColor: '#0b2818',
-    teamBColor: '#f2f2f2',
+    ...(isTeamTournament
+      ? {
+          teamAName: 'Team A',
+          teamBName: 'Team B',
+          teamAColor: '#0b2818',
+          teamBColor: '#f2f2f2',
+        }
+      : MATCH_LINEUP_DEFAULTS),
     teamAGoals: 0,
     teamBGoals: 0,
   });
@@ -59,9 +66,7 @@ export function EditPage() {
   const tableRef = useRef<MatchPlayersTableBuilderRef | null>(null);
   const teamResultRef = useRef<TeamMatchResultEditorRef | null>(null);
 
-  const tournament = data.tournaments.find((item) => item.id === tournamentId);
   const permissions = useTournamentPermissions(tournamentId);
-  const isTeamTournament = tournament?.type === TournamentType.TEAMS;
   const isLigaTeamTournament = isTeamTournament && tournament?.format === TournamentFormat.LIGA;
 
   const handleTeamSummaryChange = useCallback(

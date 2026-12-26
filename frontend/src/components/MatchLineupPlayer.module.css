@@ -1,0 +1,80 @@
+.retroDetails {
+  position: relative;
+  display: var(--lineup-display, inline-grid);
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  padding: 1px;
+  min-width: 0;
+  background: #779086;
+  color: var(--lineup-text, #fff6e4);
+  font: 500 var(--lineup-font-size, 0.8125rem) / 1.3 'Lucida Console', Menlo, Consolas, monospace;
+  text-align: center;
+}
+
+.withAbility {
+  grid-template-columns: var(--lineup-ability-columns, minmax(0, 1fr) 6ch 4ch 4ch);
+}
+
+.withTraits {
+  grid-template-columns: var(--lineup-trait-columns, minmax(0, 1fr) 4ch 4ch);
+}
+
+.retroCell {
+  display: grid;
+  align-items: center;
+  padding: 0.2rem var(--lineup-cell-padding, 0.5ch);
+  background: var(--lineup-background, #283932);
+}
+
+.playerName {
+  grid-column: var(--lineup-name-column, auto);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.abilityCell {
+  font-weight: 800;
+}
+
+.velocityLow,
+.velocityHigh,
+.positionGoalkeeper,
+.positionDefender,
+.positionAttacker {
+  color: #fff6e4;
+}
+
+.velocityLow {
+  background: #a12e38;
+}
+
+.velocityMedium {
+  background: #f3cf4d;
+  color: #231c05;
+}
+
+.velocityHigh {
+  background: #196b40;
+}
+
+.positionGoalkeeper {
+  background: #64439c;
+}
+
+.positionDefender {
+  background: #1e598f;
+}
+
+.positionAttacker {
+  background: #96481f;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

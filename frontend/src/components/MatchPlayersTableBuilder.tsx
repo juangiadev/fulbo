@@ -1,8 +1,4 @@
-import type {
-  PlayerContract,
-  PlayerTeamContract,
-  TeamContract,
-} from "@shared/contracts";
+import type { PlayerContract, PlayerTeamContract } from "@shared/contracts";
 import {
   forwardRef,
   useCallback,
@@ -11,7 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { ArrowLeftRight, Eye, EyeOff, Shuffle, UsersRound } from "lucide-react";
+import { ArrowLeftRight, Shuffle, UsersRound } from "lucide-react";
 import { sileo } from "sileo";
 import { apiClient } from "../api/client";
 import {
@@ -19,6 +15,12 @@ import {
   getEffectivePlayerAbility,
 } from "./balanceMatchTeams";
 import { ContentSpinner } from "./ContentSpinner";
+import { MatchLineupAbilityToggle, MatchLineupPlayer } from "./MatchLineupPlayer";
+import {
+  lineupPositionRank,
+  MATCH_LINEUP_DEFAULTS,
+  splitLineupTeams,
+} from "./matchLineupPresentation";
 import buttonStyles from "../styles/Button.module.css";
 import styles from "./MatchPlayersTableBuilder.module.css";
 
@@ -65,10 +67,12 @@ export interface MatchPlayersTableTemplateConfig {
   teamBColor: string;
 }
 
-const DEFAULT_TEAM_A_NAME = "Team A";
-const DEFAULT_TEAM_B_NAME = "Team B";
-const DEFAULT_TEAM_A_COLOR = "#0b2818";
-const DEFAULT_TEAM_B_COLOR = "#f2f2f2";
+const {
+  teamAName: DEFAULT_TEAM_A_NAME,
+  teamBName: DEFAULT_TEAM_B_NAME,
+  teamAColor: DEFAULT_TEAM_A_COLOR,
+  teamBColor: DEFAULT_TEAM_B_COLOR,
+} = MATCH_LINEUP_DEFAULTS;
 const DEFAULT_PLAYERS_PER_TEAM = 5;
 
 const createRows = (playersPerTeam: number): RowItem[] =>
@@ -82,18 +86,6 @@ const createRows = (playersPerTeam: number): RowItem[] =>
 
 const withAlpha = (hex: string, alpha: string): string =>
   /^#[0-9a-fA-F]{6}$/.test(hex) ? `${hex}${alpha}` : hex;
-
-function splitTeams(teams: TeamContract[]): {
-  teamA: TeamContract | null;
-  teamB: TeamContract | null;
-} {
-  const byNameA = teams.find((team) => team.name === "Team A") ?? null;
-  const byNameB = teams.find((team) => team.name === "Team B") ?? null;
-  const fallbackA = byNameA ?? teams[0] ?? null;
-  const fallbackB =
-    byNameB ?? teams.find((team) => team.id !== fallbackA?.id) ?? null;
-  return { teamA: fallbackA, teamB: fallbackB };
-}
 
 export const MatchPlayersTableBuilder = forwardRef<
   MatchPlayersTableBuilderRef,
@@ -118,7 +110,7 @@ export const MatchPlayersTableBuilder = forwardRef<
     createRows(DEFAULT_PLAYERS_PER_TEAM),
   );
   const [search, setSearch] = useState("");
-  const [showAbilityInformation, setShowAbilityInformation] = useState(false);
+  const [showAbilityInformation, setShowAbilityInformation] = useState(true);
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([]);
   const [availablePlayerIds, setAvailablePlayerIds] = useState<string[]>([]);
   const [teamAName, setTeamAName] = useState(DEFAULT_TEAM_A_NAME);
@@ -161,51 +153,14 @@ export const MatchPlayersTableBuilder = forwardRef<
     };
   }, [tournamentId, wantsLeaderMatchup]);
 
-  const getPlayerLabel = (player: PlayerContract): string => {
-    const baseName = player.nickname ?? player.name;
-    return showAbilityInformation && player.ability
-      ? `${player.ability} · ${baseName}`
-      : baseName;
-  };
-
-  const renderPlayerDetails = (player: PlayerContract) => {
-    const velocity =
-      player.velocidad === "BAJA"
-        ? { label: "Baja", className: styles.velocityLow }
-        : player.velocidad === "MEDIA"
-          ? { label: "Media", className: styles.velocityMedium }
-          : player.velocidad === "ALTA"
-            ? { label: "Alta", className: styles.velocityHigh }
-            : null;
-    const position =
-      player.posicion === "ARQUERO"
-        ? { label: "Arquero", className: styles.positionGoalkeeper }
-        : player.posicion === "DEFENSIVO"
-          ? { label: "Defensivo", className: styles.positionDefender }
-          : player.posicion === "OFENSIVO"
-            ? { label: "Ofensivo", className: styles.positionAttacker }
-            : null;
-
-    return (
-      <span className={styles.playerDetails}>
-        <span className={styles.playerName}>{getPlayerLabel(player)}</span>
-        {showAbilityInformation && (velocity || position) ? (
-          <span className={styles.metadataChips}>
-            {velocity ? (
-              <span className={`${styles.metadataChip} ${velocity.className}`}>
-                Velocidad: {velocity.label}
-              </span>
-            ) : null}
-            {position ? (
-              <span className={`${styles.metadataChip} ${position.className}`}>
-                Posición: {position.label}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-      </span>
-    );
-  };
+  const renderPlayerDetails = (player: PlayerContract, teamColor?: string) => (
+    <MatchLineupPlayer
+      name={player.nickname ?? player.name}
+      privateDetails={player}
+      showAbility={showAbilityInformation}
+      teamColor={teamColor}
+    />
+  );
 
   const maxSelectedPlayers = playersPerTeam * 2;
 
@@ -280,7 +235,7 @@ export const MatchPlayersTableBuilder = forwardRef<
           return;
         }
 
-        const { teamA, teamB } = splitTeams(teams);
+        const { teamA, teamB } = splitLineupTeams(teams);
         const teamARows = (
           (teamA?.playerTeams as PlayerTeamContract[] | undefined) ?? []
         ).map((item) => ({
@@ -512,6 +467,22 @@ export const MatchPlayersTableBuilder = forwardRef<
     setAvailablePlayerIds([]);
   };
 
+  // Sort the two sides independently without changing the slots used for edits and saves.
+  const { teamARows, teamBRows } = useMemo(() => {
+    const playerById = new Map(players.map((player) => [player.id, player]));
+    const rank = (playerId: string | null) => {
+      if (!playerId) return 4;
+      return lineupPositionRank(playerById.get(playerId)?.posicion);
+    };
+    const sortSide = (key: "teamAPlayerId" | "teamBPlayerId") =>
+      [...rows].sort((left, right) => rank(left[key]) - rank(right[key]));
+
+    return {
+      teamARows: sortSide("teamAPlayerId"),
+      teamBRows: sortSide("teamBPlayerId"),
+    };
+  }, [players, rows]);
+
   const teamAGoalsSum = rows.reduce((total, row) => total + row.teamAGoals, 0);
   const teamBGoalsSum = rows.reduce((total, row) => total + row.teamBGoals, 0);
 
@@ -627,7 +598,7 @@ export const MatchPlayersTableBuilder = forwardRef<
               className={styles.colorInput}
               disabled={!canEdit}
               onChange={(event) => {
-                if (event.target.value === teamBColor) {
+                if (event.target.value.toLowerCase() === teamBColor.toLowerCase()) {
                   sileo.warning({
                     title: "El color de Team A y Team B no puede ser igual",
                   });
@@ -657,7 +628,7 @@ export const MatchPlayersTableBuilder = forwardRef<
               className={styles.colorInput}
               disabled={!canEdit}
               onChange={(event) => {
-                if (event.target.value === teamAColor) {
+                if (event.target.value.toLowerCase() === teamAColor.toLowerCase()) {
                   sileo.warning({
                     title: "El color de Team A y Team B no puede ser igual",
                   });
@@ -825,26 +796,11 @@ export const MatchPlayersTableBuilder = forwardRef<
           ) : null}
 
           <div className={`${styles.actions} ${styles.lineupTools}`}>
-            <button
-              aria-label="Visibilidad de habilidades de jugadores y equipos"
-              aria-pressed={showAbilityInformation}
+            <MatchLineupAbilityToggle
+              showAbility={showAbilityInformation}
               className={`${buttonStyles.ghost} ${styles.lineupToolButton} ${styles.abilityToggle}`}
-              onClick={() =>
-                setShowAbilityInformation((isCurrentlyVisible) =>
-                  !isCurrentlyVisible,
-                )
-              }
-              type="button"
-            >
-              {showAbilityInformation ? (
-                <EyeOff aria-hidden="true" size={18} />
-              ) : (
-                <Eye aria-hidden="true" size={18} />
-              )}
-              {showAbilityInformation
-                ? "Ocultar habilidades"
-                : "Mostrar habilidades"}
-            </button>
+              onToggle={() => setShowAbilityInformation((isVisible) => !isVisible)}
+            />
             {canEdit ? (
               <>
                 <button
@@ -900,11 +856,11 @@ export const MatchPlayersTableBuilder = forwardRef<
               </th>
               <th className={styles.teamACol} style={{ backgroundColor: withAlpha(teamAColor, "66") }}>
                 {teamAName.trim() || DEFAULT_TEAM_A_NAME}
-                {showAbilityInformation ? ` (${teamAAbilitySum})` : null}
+                {` (${teamAAbilitySum})`}
               </th>
               <th style={{ backgroundColor: withAlpha(teamBColor, "66") }}>
                 {teamBName.trim() || DEFAULT_TEAM_B_NAME}
-                {showAbilityInformation ? ` (${teamBAbilitySum})` : null}
+                {` (${teamBAbilitySum})`}
               </th>
               <th className={styles.goalsCol} style={{ backgroundColor: withAlpha(teamBColor, "66") }}>
                 Goles
@@ -912,12 +868,14 @@ export const MatchPlayersTableBuilder = forwardRef<
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {rows.map((row, index) => {
+              const teamARow = teamARows[index];
+              const teamBRow = teamBRows[index];
               const teamAPlayer = players.find(
-                (player) => player.id === row.teamAPlayerId,
+                (player) => player.id === teamARow.teamAPlayerId,
               );
               const teamBPlayer = players.find(
-                (player) => player.id === row.teamBPlayerId,
+                (player) => player.id === teamBRow.teamBPlayerId,
               );
 
               return (
@@ -931,7 +889,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                         const goals = Number(event.target.value);
                         setRows((previousRows) =>
                           previousRows.map((item) =>
-                            item.id === row.id
+                            item.id === teamARow.id
                               ? {
                                   ...item,
                                   teamAGoals: Number.isNaN(goals) ? 0 : goals,
@@ -941,7 +899,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                         );
                       }}
                       type="number"
-                      value={row.teamAGoals}
+                      value={teamARow.teamAGoals}
                     />
                   </td>
                   <td className={styles.teamACol} style={{ backgroundColor: withAlpha(teamAColor, "33") }}>
@@ -959,12 +917,12 @@ export const MatchPlayersTableBuilder = forwardRef<
                         event.preventDefault();
                         const playerId =
                           event.dataTransfer.getData("text/player-id");
-                        movePlayer(playerId, row.id, "A");
+                        movePlayer(playerId, teamARow.id, "A");
                       }}
                     >
                       {teamAPlayer ? (
                         <div
-                          className={styles.playerChip}
+                          className={`${styles.playerChip} ${styles.lineupChip}`}
                           draggable={canEdit}
                           onDragStart={(event) => {
                             event.dataTransfer.setData(
@@ -973,7 +931,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                             );
                           }}
                         >
-                          {renderPlayerDetails(teamAPlayer)}
+                          {renderPlayerDetails(teamAPlayer, teamAColor)}
                           {canEdit ? (
                             <button
                               aria-label="Quitar jugador"
@@ -1006,12 +964,12 @@ export const MatchPlayersTableBuilder = forwardRef<
                         event.preventDefault();
                         const playerId =
                           event.dataTransfer.getData("text/player-id");
-                        movePlayer(playerId, row.id, "B");
+                        movePlayer(playerId, teamBRow.id, "B");
                       }}
                     >
                       {teamBPlayer ? (
                         <div
-                          className={styles.playerChip}
+                          className={`${styles.playerChip} ${styles.lineupChip}`}
                           draggable={canEdit}
                           onDragStart={(event) => {
                             event.dataTransfer.setData(
@@ -1020,7 +978,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                             );
                           }}
                         >
-                          {renderPlayerDetails(teamBPlayer)}
+                          {renderPlayerDetails(teamBPlayer, teamBColor)}
                           {canEdit ? (
                             <button
                               aria-label="Quitar jugador"
@@ -1047,7 +1005,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                         const goals = Number(event.target.value);
                         setRows((previousRows) =>
                           previousRows.map((item) =>
-                            item.id === row.id
+                            item.id === teamBRow.id
                               ? {
                                   ...item,
                                   teamBGoals: Number.isNaN(goals) ? 0 : goals,
@@ -1057,7 +1015,7 @@ export const MatchPlayersTableBuilder = forwardRef<
                         );
                       }}
                       type="number"
-                      value={row.teamBGoals}
+                      value={teamBRow.teamBGoals}
                     />
                   </td>
                 </tr>

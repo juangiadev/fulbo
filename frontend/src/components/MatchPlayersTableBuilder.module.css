@@ -138,57 +138,15 @@
   gap: 0.4rem;
 }
 
-.playerDetails,
-.metadataChips {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem;
+.dropZone > .playerChip.lineupChip {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.playerName {
-  overflow-wrap: anywhere;
-}
-
-.metadataChip {
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 0.1rem 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.velocityLow {
-  background: #cfe9ff;
-  color: #07335c;
-}
-
-.velocityMedium {
-  background: #fff0b5;
-  color: #513800;
-}
-
-.velocityHigh {
-  background: #ffd0e6;
-  color: #5c0738;
-}
-
-.positionGoalkeeper {
-  background: #d9d1ff;
-  color: #2b155a;
-}
-
-.positionDefender {
-  background: #c9f4df;
-  color: #093d29;
-}
-
-.positionAttacker {
-  background: #ffd9b5;
-  color: #5b2805;
+.dropZone > .playerChip.lineupChip > .removeChipButton {
+  flex-shrink: 0;
 }
 
 .removeChipButton {
